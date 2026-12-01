@@ -24,6 +24,13 @@ export const recentActivitiesColumns: ColumnDef<RecentActivity>[] = [
     ),
   },
   {
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ row }) => (
+      <div className="text-sm capitalize">{row.original.status || "—"}</div>
+    ),
+  },
+  {
     accessorKey: "when",
     header: "When",
     cell: ({ row }) => (

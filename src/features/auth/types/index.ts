@@ -17,6 +17,7 @@ export type OtpPayload = {
 };
 
 export type AuthResponse = {
+  refreshToken?: string;
   token?: string;
   access_token?: string;
   accessToken?: string;
@@ -24,6 +25,7 @@ export type AuthResponse = {
   data?: {
     token?: string;
     access_token?: string;
+    refreshToken?: string;
     accessToken?: string;
     user?: AuthUser;
   };

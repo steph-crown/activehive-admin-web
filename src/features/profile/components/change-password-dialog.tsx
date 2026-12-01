@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
 import { useChangePasswordMutation } from "../services";
 
 const changePasswordSchema = yup.object({
@@ -57,6 +59,10 @@ export function ChangePasswordDialog({
     },
   });
 
+  useEffect(() => {
+    if (!open) form.reset();
+  }, [open, form]);
+
   const onSubmit = async (data: FormValues) => {
     try {
       await changePassword({
@@ -67,9 +73,7 @@ export function ChangePasswordDialog({
       form.reset();
       onOpenChange(false);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to change password.";
-      showError("Error", message);
+      showError("Error", getApiErrorMessage(err, "Failed to change password."));
     }
   };
 

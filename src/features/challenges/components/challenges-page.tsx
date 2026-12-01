@@ -7,12 +7,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { QueryError } from "@/components/molecules/query-error";
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
 import { IconPlus } from "@tabler/icons-react";
+import { useDebouncedValue } from "../lib/use-debounced-value";
+import { challengeStatusLabel } from "../lib/challenge-form-schema";
 import type {
+  ChallengeStatus,
   CreateChallengePayload,
   PlatformChallenge,
   UpdateChallengePayload,
@@ -21,6 +26,7 @@ import {
   useChallengesQuery,
   useCreateChallengeMutation,
   useDeleteChallengeMutation,
+  useUpdateChallengeStatusMutation,
   useUpdateChallengeMutation,
 } from "../services";
 import type { ChallengesListParams } from "../services/api";
@@ -31,6 +37,7 @@ import { EditChallengeDialog } from "./edit-challenge-dialog";
 
 const TYPE_FILTER_OPTIONS = [
   { value: "all", label: "All types" },
+  { value: "streak", label: "Streak" },
   { value: "fitness", label: "Fitness" },
   { value: "weight_loss", label: "Weight loss" },
   { value: "attendance", label: "Attendance" },
@@ -56,7 +63,12 @@ export function ChallengesPage() {
   );
   const [deleteChallenge, setDeleteChallenge] =
     useState<PlatformChallenge | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [statusChange, setStatusChange] = useState<{
+    challenge: PlatformChallenge;
+    status: ChallengeStatus;
+  } | null>(null);
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -69,16 +81,23 @@ export function ChallengesPage() {
     if (typeFilter !== "all") params.type = typeFilter;
     if (statusFilter !== "all") params.status = statusFilter;
     if (dateFilter) {
-      params.dateFrom = dateFilter;
-      params.dateTo = dateFilter;
+      // The API compares against createdAt, so send the whole day.
+      params.dateFrom = `${dateFilter}T00:00:00.000Z`;
+      params.dateTo = `${dateFilter}T23:59:59.999Z`;
     }
     return params;
   }, [page, limit, searchQuery, typeFilter, statusFilter, dateFilter]);
 
-  const { data: response, isLoading, error } = useChallengesQuery(apiParams);
+  const {
+    data: response,
+    isLoading,
+    error,
+    refetch,
+  } = useChallengesQuery(apiParams);
   const createMutation = useCreateChallengeMutation();
   const updateMutation = useUpdateChallengeMutation();
   const deleteMutation = useDeleteChallengeMutation();
+  const statusMutation = useUpdateChallengeStatusMutation();
 
   const challenges = response?.data ?? [];
   const pageCount = response?.pagination.totalPages;
@@ -115,10 +134,14 @@ export function ChallengesPage() {
 
   const handleDeleteConfirm = () => {
     if (!deleteChallenge) return;
-    const { id, name } = deleteChallenge;
+    const { id, name, status } = deleteChallenge;
     deleteMutation.mutate(id, {
       onSuccess: () => {
-        showSuccess("Challenge deleted", `${name} was removed.`);
+        if (status === "active") {
+          showSuccess("Challenge archived", `${name} was archived, not deleted.`);
+        } else {
+          showSuccess("Challenge deleted", `${name} was removed.`);
+        }
         setDeleteChallenge(null);
       },
       onError: (err) => {
@@ -128,6 +151,29 @@ export function ChallengesPage() {
         );
       },
     });
+  };
+
+  const handleStatusConfirm = () => {
+    if (!statusChange) return;
+    const { challenge, status } = statusChange;
+    statusMutation.mutate(
+      { id: challenge.id, status },
+      {
+        onSuccess: () => {
+          setStatusChange(null);
+          showSuccess(
+            "Status updated",
+            `${challenge.name} is now ${challengeStatusLabel[status].toLowerCase()}.`,
+          );
+        },
+        onError: (err) => {
+          showError(
+            "Could not update status",
+            getApiErrorMessage(err, "Please try again."),
+          );
+        },
+      },
+    );
   };
 
   return (
@@ -173,69 +219,91 @@ export function ChallengesPage() {
                   onOpenChange={(open) => {
                     if (!open) setDeleteChallenge(null);
                   }}
+                  isLoading={deleteMutation.isPending}
                   onConfirm={handleDeleteConfirm}
+                />
+                <ConfirmDialog
+                  open={statusChange != null}
+                  onOpenChange={(open) => {
+                    if (!open && !statusMutation.isPending) setStatusChange(null);
+                  }}
+                  title="Change challenge status"
+                  description={
+                    statusChange
+                      ? `Set "${statusChange.challenge.name}" to ${challengeStatusLabel[statusChange.status].toLowerCase()}?`
+                      : undefined
+                  }
+                  confirmLabel="Confirm"
+                  confirmVariant={
+                    statusChange?.status === "cancelled" ? "destructive" : "default"
+                  }
+                  isLoading={statusMutation.isPending}
+                  onConfirm={handleStatusConfirm}
+                />
+
+                <TableFilterBar
+                  searchValue={searchInput}
+                  onSearchChange={(value) => {
+                    setSearchInput(value);
+                    setPage(1);
+                  }}
+                  searchPlaceholder="Search challenges..."
+                  dateValue={dateFilter}
+                  onDateChange={(value) => {
+                    setDateFilter(value);
+                    setPage(1);
+                  }}
+                  extraFilters={
+                    <>
+                      <TableFilterSelect
+                        value={typeFilter}
+                        onValueChange={(value) => {
+                          setTypeFilter(value);
+                          setPage(1);
+                        }}
+                        placeholder="Type"
+                        options={TYPE_FILTER_OPTIONS}
+                        aria-label="Filter by challenge type"
+                      />
+                      <TableFilterSelect
+                        value={statusFilter}
+                        onValueChange={(value) => {
+                          setStatusFilter(value);
+                          setPage(1);
+                        }}
+                        placeholder="Status"
+                        options={STATUS_FILTER_OPTIONS}
+                        aria-label="Filter by challenge status"
+                      />
+                    </>
+                  }
                 />
 
                 {isLoading ? (
                   <TableCardSkeleton rows={8} columns={8} />
                 ) : error ? (
-                  <div className="text-destructive">
-                    Error loading challenges. Check console for details.
-                  </div>
+                  <QueryError
+                    error={error}
+                    title="Could not load challenges"
+                    onRetry={() => void refetch()}
+                  />
                 ) : (
-                  <>
-                    <TableFilterBar
-                      searchValue={searchQuery}
-                      onSearchChange={(value) => {
-                        setSearchQuery(value);
-                        setPage(1);
-                      }}
-                      searchPlaceholder="Search challenges..."
-                      dateValue={dateFilter}
-                      onDateChange={(value) => {
-                        setDateFilter(value);
-                        setPage(1);
-                      }}
-                      extraFilters={
-                        <>
-                          <TableFilterSelect
-                            value={typeFilter}
-                            onValueChange={(value) => {
-                              setTypeFilter(value);
-                              setPage(1);
-                            }}
-                            placeholder="Type"
-                            options={TYPE_FILTER_OPTIONS}
-                            aria-label="Filter by challenge type"
-                          />
-                          <TableFilterSelect
-                            value={statusFilter}
-                            onValueChange={(value) => {
-                              setStatusFilter(value);
-                              setPage(1);
-                            }}
-                            placeholder="Status"
-                            options={STATUS_FILTER_OPTIONS}
-                            aria-label="Filter by challenge status"
-                          />
-                        </>
+                  <div className="mt-4">
+                    <ChallengesTable
+                      data={challenges}
+                      onEditChallenge={(c) => setEditChallenge(c)}
+                      onDeleteChallenge={(c) => setDeleteChallenge(c)}
+                      onChangeStatus={(challenge, status) =>
+                        setStatusChange({ challenge, status })
                       }
+                      pageIndex={page - 1}
+                      pageCount={pageCount}
+                      onPageChange={(pageIndex, pageSize) => {
+                        setPage(pageIndex + 1);
+                        setLimit(pageSize);
+                      }}
                     />
-
-                    <div className="mt-4">
-                      <ChallengesTable
-                        data={challenges}
-                        onEditChallenge={(c) => setEditChallenge(c)}
-                        onDeleteChallenge={(c) => setDeleteChallenge(c)}
-                        pageIndex={page - 1}
-                        pageCount={pageCount}
-                        onPageChange={(pageIndex, pageSize) => {
-                          setPage(pageIndex + 1);
-                          setLimit(pageSize);
-                        }}
-                      />
-                    </div>
-                  </>
+                  </div>
                 )}
               </div>
             </div>

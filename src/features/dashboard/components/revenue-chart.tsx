@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { QueryError } from "@/components/molecules/query-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Area,
@@ -11,8 +12,8 @@ import {
 } from "recharts";
 import { useGymsOverTimeQuery } from "../services";
 
-export function RevenueChart() {
-  const { data, isLoading } = useGymsOverTimeQuery();
+export function GymsChart() {
+  const { data, isLoading, error, refetch } = useGymsOverTimeQuery();
 
   const chartData = (data ?? []).map((d) => ({
     month: d.monthLabel,
@@ -31,6 +32,16 @@ export function RevenueChart() {
         <div className="flex flex-col gap-4 p-6">
           {isLoading ? (
             <Skeleton className="h-[300px] w-full" />
+          ) : error ? (
+            <QueryError
+              error={error}
+              title="Could not load chart data"
+              onRetry={() => void refetch()}
+            />
+          ) : chartData.length === 0 ? (
+            <p className="text-muted-foreground py-24 text-center text-sm">
+              No data to show yet.
+            </p>
           ) : (
             <div className="h-[300px] w-full [&_*]:outline-none [&_*]:focus:outline-none">
               <ResponsiveContainer width="100%" height="100%">

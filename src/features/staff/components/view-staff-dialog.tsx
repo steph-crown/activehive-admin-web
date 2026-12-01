@@ -36,7 +36,10 @@ export function ViewStaffDialog({
 }: ViewStaffDialogProps) {
   if (!staff) return null;
 
-  const gym = staff.gym as StaffGym | null | undefined;
+  const gym: StaffGym | null =
+    staff.gym ??
+    staff.trainerGyms?.[0] ??
+    (staff.gymId ? { id: staff.gymId, name: "assigned gym" } : null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -112,7 +115,7 @@ export function ViewStaffDialog({
                 )}
               </div>
             ) : (
-              <p className="text-muted-foreground">No gym assigned</p>
+              <p className="text-muted-foreground">No gym information available</p>
             )}
           </div>
 

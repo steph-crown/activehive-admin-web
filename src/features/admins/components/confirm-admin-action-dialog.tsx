@@ -1,3 +1,9 @@
+import { useState } from "react";
+
+import {
+  TypedConfirmField,
+  isDeleteConfirmed,
+} from "@/components/molecules/typed-confirm-field";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
@@ -31,6 +37,7 @@ export function ConfirmAdminActionDialog({
   const { mutateAsync: activateAdmin, isPending: activating } =
     useActivateAdminMutation();
 
+  const [typedConfirmation, setTypedConfirmation] = useState("");
   const isPending = deleting || deactivating || activating;
 
   if (!admin) return null;
@@ -43,7 +50,7 @@ export function ConfirmAdminActionDialog({
 
   const descriptions: Record<AdminActionType, string> = {
     delete:
-      "Permanently delete this admin user? This action cannot be undone and the user will lose access.",
+      "Permanently delete this admin user? This cannot be undone. The account loses access immediately, and records linked to it (gyms, classes, check-ins, payments) may be affected or block the deletion.",
     deactivate:
       "Deactivate this admin user? They will no longer be able to sign in until reactivated.",
     activate:
@@ -57,6 +64,10 @@ export function ConfirmAdminActionDialog({
   };
 
   const handleConfirm = async () => {
+    if (action === "delete" && !isDeleteConfirmed(typedConfirmation)) {
+      showError("Confirmation needed", "Type DELETE to confirm this deletion.");
+      return;
+    }
     try {
       if (action === "delete") {
         await deleteAdmin(admin.id);
@@ -66,6 +77,7 @@ export function ConfirmAdminActionDialog({
         await activateAdmin(admin.id);
       }
       showSuccess("Success", `${titles[action]} successful`);
+      setTypedConfirmation("");
       onOpenChange(false);
     } catch (error) {
       showError("Error", getApiErrorMessage(error, "Action failed. Please try again."));
@@ -75,7 +87,10 @@ export function ConfirmAdminActionDialog({
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) setTypedConfirmation("");
+        onOpenChange(next);
+      }}
       title={titles[action]}
       description={descriptions[action]}
       confirmLabel={confirmLabel[action]}
@@ -87,6 +102,12 @@ export function ConfirmAdminActionDialog({
         {admin.firstName} {admin.lastName}
       </p>
       <p className="text-muted-foreground text-xs">{admin.email}</p>
+      {action === "delete" && (
+        <TypedConfirmField
+          value={typedConfirmation}
+          onChange={setTypedConfirmation}
+        />
+      )}
     </ConfirmDialog>
   );
 }

@@ -1,7 +1,6 @@
 import {
   IconDotsVertical,
   IconLogout,
-  IconNotification,
   IconUserCircle
 } from "@tabler/icons-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -23,6 +22,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useProfileQuery } from "@/features/profile/services/queries";
+import { authApi } from "@/features/auth/services/api";
+import { tokenStorage } from "@/lib/token-storage";
 import { useAuthStore } from "@/store";
 
 function getInitials(firstName: string, lastName: string): string {
@@ -50,8 +51,10 @@ export function NavUser() {
     : "?";
 
   const handleLogout = () => {
+    const refreshToken = tokenStorage.getRefreshToken();
+    if (refreshToken) void authApi.logout(refreshToken).catch(() => undefined);
     logout();
-    navigate("/login");
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -108,10 +111,6 @@ export function NavUser() {
                 <IconCreditCard />
                 Billing
               </DropdownMenuItem> */}
-              <DropdownMenuItem>
-                <IconNotification />
-                Notifications
-              </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>

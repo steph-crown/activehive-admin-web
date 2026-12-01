@@ -10,7 +10,8 @@ import type {
 function scheduleDurationDays(startDate: string, endDate: string): number {
   const start = new Date(`${startDate}T00:00:00.000Z`).getTime();
   const end = new Date(`${endDate}T00:00:00.000Z`).getTime();
-  return Math.max(0, Math.round((end - start) / 86_400_000));
+  // Inclusive of both the first and last day: 1-7 March is 7 days.
+  return Math.max(1, Math.round((end - start) / 86_400_000) + 1);
 }
 
 function scheduleStartToIso(startDate: string): string {
@@ -34,8 +35,11 @@ export function toPlatformChallenge(raw: ChallengeApi): PlatformChallenge {
     status: raw.status,
     startDate,
     endDate,
-    durationDays:
-      raw.schedule?.durationDays ?? scheduleDurationDays(startDate, endDate),
+    // Computed from the dates so rows saved with the old exclusive count
+    // still show the real number of days.
+    durationDays: startDate
+      ? scheduleDurationDays(startDate, endDate)
+      : (raw.schedule?.durationDays ?? 0),
     startsAt: startDate ? scheduleStartToIso(startDate) : new Date().toISOString(),
     endsAt: endDate ? scheduleEndToIso(endDate) : new Date().toISOString(),
     rewardPoints: raw.rewards?.points ?? 0,
@@ -61,9 +65,8 @@ function toApiWriteBody(
       endDate,
       durationDays: scheduleDurationDays(startDate, endDate),
     },
-    rewards: {
-      points: payload.rewardPoints,
-    },
+    // Streak challenges are scored by the streak, not by reward points.
+    rewards: payload.type === "streak" ? {} : { points: payload.rewardPoints },
     metadata: {},
     ...(status ? { status } : {}),
   };
@@ -77,8 +80,18 @@ export function toApiCreateBody(
 
 export function toApiUpdateBody(
   payload: UpdateChallengePayload,
-): ApiChallengeWriteBody {
-  return toApiWriteBody(payload, payload.status);
+): Omit<ApiChallengeWriteBody, "type" | "metadata"> {
+  // The type can't change after creation, and edits must not wipe fields the
+  // form doesn't show.
+  const full = toApiWriteBody(payload, payload.status);
+  return {
+    name: full.name,
+    slug: full.slug,
+    description: full.description,
+    schedule: full.schedule,
+    rewards: full.rewards,
+    ...(full.status ? { status: full.status } : {}),
+  };
 }
 
 /** Normalize list items that may arrive flat or partially nested. */

@@ -1,3 +1,4 @@
+import { usersQueryKeys } from "@/features/users/services/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   adminsApi,
@@ -10,13 +11,14 @@ const invalidateAdmins = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({
     queryKey: adminsQueryKeys.list(),
   });
+  queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
 };
 
 export const useCreateAdminMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: CreateAdminFormData) =>
+    mutationFn: (payload: CreateAdminFormData & { secretKey: string }) =>
       adminsApi.createAdmin(payload),
     onSuccess: () => {
       invalidateAdmins(queryClient);

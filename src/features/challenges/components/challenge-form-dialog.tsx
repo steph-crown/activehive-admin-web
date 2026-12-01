@@ -1,6 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 
 import { Button } from "@/components/ui/button";
@@ -92,7 +91,7 @@ export function ChallengeFormDialog({
   const form = useForm<ChallengeFormValues>({
     resolver: yupResolver(
       isEdit ? editChallengeFormSchema : createChallengeFormSchema,
-    ) as any,
+    ) as unknown as Resolver<ChallengeFormValues>,
     defaultValues: emptyChallengeFormValues,
   });
   const startsAtValue = form.watch("startsAt");
@@ -122,7 +121,7 @@ export function ChallengeFormDialog({
       type: values.type,
       startsAt: range.startsAt,
       endsAt: range.endsAt,
-      rewardPoints: values.rewardPoints as number,
+      rewardPoints: values.type === "streak" ? 0 : (values.rewardPoints as number),
       ...(isEdit ? { status: values.status! } : {}),
     });
   };
@@ -178,7 +177,7 @@ export function ChallengeFormDialog({
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {CHALLENGE_TYPES.map((type) => (
+                          {[...new Set([...CHALLENGE_TYPES, field.value])].map((type) => (
                             <SelectItem key={type} value={type}>
                               {challengeTypeLabel[type]}
                             </SelectItem>
@@ -221,6 +220,7 @@ export function ChallengeFormDialog({
                   )}
                 />
               )}
+              {form.watch("type") !== "streak" && (
               <FormField
                 control={form.control}
                 name="rewardPoints"
@@ -248,6 +248,7 @@ export function ChallengeFormDialog({
                   </FormItem>
                 )}
               />
+              )}
               <FormField
                 control={form.control}
                 name="startsAt"

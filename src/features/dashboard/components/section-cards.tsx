@@ -18,8 +18,8 @@ type MetricCardTheme = {
   iconColorVar: string;
   title: string;
   value: string;
-  percentChange: number;
-  isPositive: boolean;
+  percentChange?: number;
+  isPositive?: boolean;
   comparisonText: string;
   valueColorVar: string;
   hoverShadowClass: string;
@@ -39,8 +39,6 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Total Gyms",
       value: stats ? String(stats.totalGyms) : "0",
-      percentChange: 2.4,
-      isPositive: true,
       comparisonText: stats ? `${stats.activeGyms} active` : "vs last month",
       icon: <IconHomeFilled className="size-6" />,
       iconBgVar: "var(--primary-50)",
@@ -57,9 +55,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Total Members",
       value: stats ? stats.totalMembers.toLocaleString() : "0",
-      percentChange: 2.4,
-      isPositive: true,
-      comparisonText: "vs last month",
+      comparisonText: "",
       icon: <IconUserFilled className="size-6" />,
       iconBgVar: "var(--purple-50)",
       iconColorVar: "var(--purple-500)",
@@ -76,9 +72,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Total Trainers",
       value: stats ? String(stats.totalTrainers) : "0",
-      percentChange: 1.9,
-      isPositive: true,
-      comparisonText: "vs last month",
+      comparisonText: "",
       icon: <IconBarbellFilled className="size-6" />,
       iconBgVar: "var(--blue-50)",
       iconColorVar: "var(--blue-500)",
@@ -94,9 +88,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Active Challenges",
       value: stats ? String(stats.activeChallengesCount) : "0",
-      percentChange: -1.7,
-      isPositive: false,
-      comparisonText: "vs last month",
+      comparisonText: "",
       icon: <IconTrophyFilled className="size-6" />,
       iconBgVar: "var(--error-50)",
       iconColorVar: "var(--error-500)",

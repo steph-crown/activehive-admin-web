@@ -1,5 +1,12 @@
-import { useParams } from "react-router-dom";
-import { getApiErrorMessage } from "@/lib/get-api-error-message";
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import { IconPencil } from "@tabler/icons-react";
+import { QueryError } from "@/components/molecules/query-error";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { formatPlanAmount } from "../lib/subscription-display";
+import { EditSubscriptionPlanDialog } from "./edit-subscription-plan-dialog";
 
 import {
   Card,
@@ -20,7 +27,8 @@ import { useSubscriptionPlanDetailQuery } from "../services";
 
 export function SubscriptionPlanDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { data, isLoading, error } = useSubscriptionPlanDetailQuery(id);
+  const { data, isLoading, error, refetch } = useSubscriptionPlanDetailQuery(id);
+  const [editOpen, setEditOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -50,10 +58,11 @@ export function SubscriptionPlanDetailPage() {
         <SidebarInset>
           <SiteHeader />
           <div className="px-4 lg:px-6 py-6">
-            <p className="text-destructive">
-              Failed to load subscription plan.{" "}
-              {getApiErrorMessage(error, "Please try again.")}
-            </p>
+            <QueryError
+              error={error}
+              title="Failed to load subscription plan"
+              onRetry={() => void refetch()}
+            />
           </div>
         </SidebarInset>
       </SidebarProvider>
@@ -72,7 +81,14 @@ export function SubscriptionPlanDetailPage() {
             <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
               <div className="px-4 lg:px-6 space-y-4">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="space-y-1">
+                  <Link
+                    to="/dashboard/subscription-plans"
+                    aria-label="Back to subscription plans"
+                    className={cn(buttonVariants({ variant: "ghost", size: "icon", className: "shrink-0" }))}
+                  >
+                    <ArrowLeft className="size-5" />
+                  </Link>
+                  <div className="min-w-0 flex-1 space-y-1">
                     <h1 className="text-3xl font-bold">{plan.name}</h1>
                     <p className="text-muted-foreground mt-1 text-sm">
                       Platform subscription plan details and pricing.
@@ -81,7 +97,16 @@ export function SubscriptionPlanDetailPage() {
                   <Badge variant="outline" className="capitalize">
                     {plan.planType.replace("_", " ")}
                   </Badge>
+                  <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
+                    <IconPencil className="size-4" />
+                    Edit
+                  </Button>
                 </div>
+                <EditSubscriptionPlanDialog
+                  plan={plan}
+                  open={editOpen}
+                  onOpenChange={setEditOpen}
+                />
 
                 <Card>
                   <CardHeader>
@@ -99,7 +124,7 @@ export function SubscriptionPlanDetailPage() {
                       <div className="grid gap-1">
                         <span className="text-muted-foreground">Price</span>
                         <p className="font-medium">
-                          ₦{Number(plan.price).toFixed(2)}
+                          {formatPlanAmount(plan.price)}
                         </p>
                       </div>
                       <div className="grid gap-1">
@@ -143,6 +168,32 @@ export function SubscriptionPlanDetailPage() {
                         {plan.sortOrder != null ? plan.sortOrder : "—"}
                       </p>
                     </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="grid gap-1">
+                        <span className="text-muted-foreground">Max staff</span>
+                        <p className="font-medium">{plan.maxStaff ?? "Unlimited"}</p>
+                      </div>
+                      <div className="grid gap-1">
+                        <span className="text-muted-foreground">Max locations</span>
+                        <p className="font-medium">{plan.maxLocations ?? "Unlimited"}</p>
+                      </div>
+                      <div className="grid gap-1">
+                        <span className="text-muted-foreground">Max classes / month</span>
+                        <p className="font-medium">{plan.maxClassesPerMonth ?? "Unlimited"}</p>
+                      </div>
+                    </div>
+                    {plan.featureFlags && plan.featureFlags.length > 0 && (
+                      <div className="grid gap-1">
+                        <span className="text-muted-foreground">Feature flags</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {plan.featureFlags.map((flag) => (
+                            <Badge key={flag} variant="secondary" className="font-normal">
+                              {flag}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {plan.features && plan.features.length > 0 && (
                       <div className="grid gap-1">
                         <span className="text-muted-foreground">Features</span>

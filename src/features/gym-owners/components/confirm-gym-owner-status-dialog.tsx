@@ -36,8 +36,8 @@ export function ConfirmGymOwnerStatusDialog({
 
   const title = isActivate ? "Activate Gym Owner" : "Deactivate Gym Owner";
   const description = isActivate
-    ? "Activate this gym owner and all their gyms."
-    : "Deactivate this gym owner and all their gyms. They will no longer be able to access the platform until reactivated.";
+    ? "Activate this gym owner. This also re-enables every gym they own, including any that were deactivated individually."
+    : "Deactivate this gym owner and all their gyms. Their locations are not changed. They cannot access the platform until reactivated.";
 
   const confirmLabel = isActivate ? "Activate" : "Deactivate";
 

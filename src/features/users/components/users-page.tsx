@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { QueryError } from "@/components/molecules/query-error";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
   TableFilterBar,
@@ -11,6 +12,16 @@ import {
   rowMatchesDateField,
   rowMatchesSearch,
 } from "@/lib/table-filters";
+import { useToast } from "@/hooks/use-toast";
+import { ConfirmAdminActionDialog } from "@/features/admins/components/confirm-admin-action-dialog";
+import { EditAdminDialog } from "@/features/admins/components/edit-admin-dialog";
+import { EditGymOwnerDialog } from "@/features/gym-owners/components/edit-gym-owner-dialog";
+import { EditStaffDialog } from "@/features/staff/components/edit-staff-dialog";
+import { ConfirmStaffActionDialog } from "@/features/staff/components/confirm-staff-action-dialog";
+import { EditTrainerDialog } from "@/features/trainers/components/edit-trainer-dialog";
+import { ConfirmTrainerActionDialog } from "@/features/trainers/components/confirm-trainer-action-dialog";
+import { roleDisplayMap, type UserRole } from "../types/role";
+import { ViewUserDialog } from "./view-user-dialog";
 import { useUsersQuery } from "../services";
 import type { User } from "../types";
 import { UsersTable } from "./users-table";
@@ -23,6 +34,15 @@ const ROLE_OPTIONS = [
   { value: "trainer", label: "Trainer" },
 ];
 
+const SEARCH_FIELDS = [
+  "email",
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "role",
+  "status",
+] as const;
+
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
   { value: "active", label: "Active" },
@@ -31,7 +51,29 @@ const STATUS_OPTIONS = [
 ];
 
 export function UsersPage() {
-  const { data, isLoading, error } = useUsersQuery();
+  const { data, isLoading, error, refetch } = useUsersQuery();
+  const { showInfo } = useToast();
+  const [viewUser, setViewUser] = useState<User | null>(null);
+  const [editUser, setEditUser] = useState<User | null>(null);
+  const [deleteUser, setDeleteUser] = useState<User | null>(null);
+
+  const handleDeleteUser = (user: User) => {
+    if (["admin", "trainer", "staff"].includes(user.role)) {
+      setDeleteUser(user);
+      return;
+    }
+    showInfo(
+      "Not available",
+      `${roleDisplayMap[user.role as UserRole] ?? user.role} accounts cannot be deleted from here.`,
+    );
+  };
+
+  const closeEdit = (open: boolean) => {
+    if (!open) setEditUser(null);
+  };
+  const closeDelete = (open: boolean) => {
+    if (!open) setDeleteUser(null);
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -40,7 +82,7 @@ export function UsersPage() {
   const filteredData = useMemo(() => {
     if (!data) return [];
     return data.filter((row: User) => {
-      if (!rowMatchesSearch(row, searchQuery)) return false;
+      if (!rowMatchesSearch(row, searchQuery, SEARCH_FIELDS)) return false;
       if (!rowMatchesDateField(row.createdAt, dateFilter)) return false;
       if (roleFilter !== "all") {
         if (row.role?.toLowerCase() !== roleFilter) return false;
@@ -68,13 +110,54 @@ export function UsersPage() {
                   </p>
                 </div>
 
+                <ViewUserDialog
+                  user={viewUser}
+                  open={viewUser != null}
+                  onOpenChange={(open) => !open && setViewUser(null)}
+                />
+                <EditAdminDialog
+                  admin={editUser?.role === "admin" ? editUser : null}
+                  open={editUser?.role === "admin"}
+                  onOpenChange={closeEdit}
+                />
+                <EditTrainerDialog
+                  trainer={editUser?.role === "trainer" ? editUser : null}
+                  open={editUser?.role === "trainer"}
+                  onOpenChange={closeEdit}
+                />
+                <EditStaffDialog
+                  staff={editUser?.role === "staff" ? editUser : null}
+                  open={editUser?.role === "staff"}
+                  onOpenChange={closeEdit}
+                />
+                <EditGymOwnerDialog
+                  owner={editUser?.role === "gym_owner" ? editUser : null}
+                  open={editUser?.role === "gym_owner"}
+                  onOpenChange={closeEdit}
+                />
+                <ConfirmAdminActionDialog
+                  admin={deleteUser?.role === "admin" ? deleteUser : null}
+                  action="delete"
+                  open={deleteUser?.role === "admin"}
+                  onOpenChange={closeDelete}
+                />
+                <ConfirmTrainerActionDialog
+                  trainer={deleteUser?.role === "trainer" ? deleteUser : null}
+                  action="delete"
+                  open={deleteUser?.role === "trainer"}
+                  onOpenChange={closeDelete}
+                />
+                <ConfirmStaffActionDialog
+                  staff={deleteUser?.role === "staff" ? deleteUser : null}
+                  action="delete"
+                  open={deleteUser?.role === "staff"}
+                  onOpenChange={closeDelete}
+                />
+
                 {isLoading ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading users. Check console for details.
-                  </div>
-                ) : data ? (
+                
+                ) : (
                   <>
                     <TableFilterBar
                       searchValue={searchQuery}
@@ -101,9 +184,31 @@ export function UsersPage() {
                         </>
                       }
                     />
-                    <UsersTable data={filteredData} />
+                    {error && !data ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load users"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
+                      <UsersTable
+                        data={filteredData}
+                        onViewUser={setViewUser}
+                        onEditUser={(user) => {
+                          if (user.role === "member") {
+                            showInfo(
+                              "Not available",
+                              "Member accounts cannot be edited from here.",
+                            );
+                            return;
+                          }
+                          setEditUser(user);
+                        }}
+                        onDeleteUser={handleDeleteUser}
+                      />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

@@ -1,5 +1,7 @@
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useMemo } from "react";
+import { useForm, type Resolver } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import * as yup from "yup";
 import { IconCalendar } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,8 +24,49 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
+import { yupPhoneOptional } from "@/lib/phone";
 import { useUpdateProfileMutation } from "../services";
 import type { Profile, ProfileAddress, UpdateProfilePayload } from "../types";
+
+const IMAGE_URL_PATTERN = /^https?:\/\/\S+$/i;
+
+function buildProfileSchema(hadDateOfBirth: boolean) {
+  return yup.object({
+    firstName: yup.string().trim().required("First name is required"),
+    lastName: yup.string().trim().required("Last name is required"),
+    phoneNumber: yupPhoneOptional(),
+    dateOfBirth: yup
+      .string()
+      .default("")
+      .test(
+        "not-future",
+        "Date of birth cannot be in the future",
+        (value) => !value || new Date(value).getTime() <= Date.now(),
+      )
+      .test(
+        "not-cleared",
+        "Date of birth cannot be removed once it is set",
+        (value) => !hadDateOfBirth || Boolean(value),
+      ),
+    bio: yup.string().default(""),
+    profileImage: yup
+      .string()
+      .default("")
+      .test(
+        "image-url",
+        "Enter a valid image URL starting with http:// or https://",
+        (value) => !value?.trim() || IMAGE_URL_PATTERN.test(value.trim()),
+      ),
+    address: yup.object({
+      street: yup.string().default(""),
+      city: yup.string().default(""),
+      state: yup.string().default(""),
+      zipCode: yup.string().default(""),
+      country: yup.string().default(""),
+    }),
+  });
+}
 
 function toDateInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -40,9 +83,7 @@ type UpdateProfileDialogProps = {
   profile: Profile | null;
 };
 
-type FormValues = UpdateProfilePayload & {
-  address?: ProfileAddress;
-};
+type FormValues = yup.InferType<ReturnType<typeof buildProfileSchema>>;
 
 export function UpdateProfileDialog({
   open,
@@ -52,7 +93,13 @@ export function UpdateProfileDialog({
   const { showSuccess, showError } = useToast();
   const { mutateAsync: updateProfile, isPending } = useUpdateProfileMutation();
 
+  const schema = useMemo(
+    () => buildProfileSchema(Boolean(profile?.dateOfBirth)),
+    [profile?.dateOfBirth],
+  );
+
   const form = useForm<FormValues>({
+    resolver: yupResolver(schema) as unknown as Resolver<FormValues>,
     defaultValues: {
       firstName: "",
       lastName: "",
@@ -87,22 +134,24 @@ export function UpdateProfileDialog({
 
   const onSubmit = async (data: FormValues) => {
     try {
-      const { address, ...rest } = data;
+      // Empty strings are sent on purpose so a cleared field is cleared on
+      // the server instead of being left unchanged.
       const payload: UpdateProfilePayload = {
-        ...rest,
-        dateOfBirth: data.dateOfBirth
-          ? new Date(data.dateOfBirth).toISOString()
-          : undefined,
-        address:
-          address && Object.values(address).some(Boolean) ? address : undefined,
+        firstName: data.firstName.trim(),
+        lastName: data.lastName.trim(),
+        phoneNumber: data.phoneNumber ?? "",
+        bio: data.bio ?? "",
+        profileImage: data.profileImage?.trim() ?? "",
+        address: data.address,
+        ...(data.dateOfBirth
+          ? { dateOfBirth: new Date(data.dateOfBirth).toISOString() }
+          : {}),
       };
       await updateProfile(payload);
       showSuccess("Success", "Profile updated successfully");
       onOpenChange(false);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to update profile.";
-      showError("Error", message);
+      showError("Error", getApiErrorMessage(err, "Failed to update profile."));
     }
   };
 

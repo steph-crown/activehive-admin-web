@@ -24,7 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { yupPhoneRequired } from "@/lib/phone";
+import { changedPhoneOrUndefined, yupPhoneEditable } from "@/lib/phone";
 import { useUpdateStaffMutation } from "../services";
 import type { Staff } from "../types";
 
@@ -35,7 +35,7 @@ const editStaffSchema = yup.object({
     .required("Email is required"),
   firstName: yup.string().required("First name is required"),
   lastName: yup.string().required("Last name is required"),
-  phoneNumber: yupPhoneRequired(),
+  phoneNumber: yupPhoneEditable(),
 });
 
 type EditStaffFormValues = yup.InferType<typeof editStaffSchema>;
@@ -55,7 +55,8 @@ export function EditStaffDialog({
   const { mutateAsync: updateStaff, isPending } = useUpdateStaffMutation();
 
   const form = useForm<EditStaffFormValues>({
-    resolver: yupResolver(editStaffSchema) as any,
+    resolver: yupResolver(editStaffSchema),
+    context: { originalPhone: staff?.phoneNumber ?? "" },
     defaultValues: {
       email: "",
       firstName: "",
@@ -81,7 +82,15 @@ export function EditStaffDialog({
     try {
       await updateStaff({
         id: staff.id,
-        payload: values,
+        payload: {
+          email: values.email,
+          firstName: values.firstName,
+          lastName: values.lastName,
+          phoneNumber: changedPhoneOrUndefined(
+            values.phoneNumber,
+            staff.phoneNumber,
+          ),
+        },
       });
       showSuccess("Success", "Staff updated successfully");
       onOpenChange(false);

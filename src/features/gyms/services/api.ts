@@ -16,12 +16,47 @@ export type GymsListParams = {
   search?: string;
   approvalStatus?: string;
   isActive?: boolean;
-  dateFrom?: string;
-  dateTo?: string;
   subscriptionPlan?: string;
 };
 
+export type GymMemberRow = {
+  id: string;
+  name: string;
+  email: string;
+  status: string;
+  joinDate: string;
+  lastCheckIn: string | null;
+};
+
+export type GymActivityRow = {
+  id: string;
+  action: string;
+  target: string;
+  actor: string;
+  when: string;
+};
+
+export type GymPageParams = { page?: number; limit?: number };
+
 export const gymsApi = {
+  getGymMembers: async (
+    id: string,
+    params: GymPageParams = {},
+  ): Promise<PaginatedResponse<GymMemberRow>> => {
+    return await apiClient.get<PaginatedResponse<GymMemberRow>>(
+      `${basePath}/${id}/members`,
+      { params },
+    );
+  },
+  getGymActivity: async (
+    id: string,
+    params: GymPageParams = {},
+  ): Promise<PaginatedResponse<GymActivityRow>> => {
+    return await apiClient.get<PaginatedResponse<GymActivityRow>>(
+      `${basePath}/${id}/activity`,
+      { params },
+    );
+  },
   getGyms: async (params: GymsListParams = {}): Promise<PaginatedResponse<Gym>> => {
     return await apiClient.get<PaginatedResponse<Gym>>(basePath, { params });
   },

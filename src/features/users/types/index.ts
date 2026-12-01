@@ -8,6 +8,14 @@ export type UserAddress = {
   zipCode: string;
 };
 
+export type OperatingHoursDay = {
+  open: string;
+  close: string;
+  isOpen: boolean;
+};
+
+export type OperatingHours = Record<string, OperatingHoursDay>;
+
 export type OwnedGym = {
   id: string;
   name: string;
@@ -18,13 +26,22 @@ export type OwnedGym = {
   phoneNumber: string | null;
   email: string | null;
   website: string | null;
-  operatingHours: unknown | null;
-  amenities: unknown | null;
-  facilities: unknown | null;
+  operatingHours: OperatingHours | null;
+  amenities: string[] | null;
+  facilities: string[] | null;
   ownerId: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+/** Minimal gym shape attached to a user row when the API joins it. */
+export type UserLinkedGym = {
+  id: string;
+  name: string;
+  address?: UserAddress | null;
+  phoneNumber?: string | null;
+  email?: string | null;
 };
 
 export type User = {
@@ -47,11 +64,12 @@ export type User = {
   gymId: string | null;
   specialization: string | null;
   bio: string | null;
-  address: unknown | null;
+  address: UserAddress | null;
   onboardingCompleted: boolean;
   createdAt: string;
   updatedAt: string;
-  ownedGyms: OwnedGym[];
-  gym: unknown | null;
-  trainerGyms: unknown[];
+  /** Only present when the endpoint joins gyms (gym owners list does; users list does not). */
+  ownedGyms?: OwnedGym[];
+  gym: UserLinkedGym | null;
+  trainerGyms: UserLinkedGym[];
 };

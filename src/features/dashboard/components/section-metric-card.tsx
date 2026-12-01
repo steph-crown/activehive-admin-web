@@ -15,8 +15,9 @@ export type SectionMetricCardProps = {
   icon: React.ReactNode;
   iconBgVar: string;
   iconColorVar: string;
-  percentChange: number;
-  isPositive: boolean;
+  /** Pass only for a real change; omit to show the caption alone. */
+  percentChange?: number;
+  isPositive?: boolean;
   comparisonText: string;
   hoverShadowClass: string;
   style?: React.CSSProperties;
@@ -34,7 +35,7 @@ export function SectionMetricCard({
   iconBgVar,
   iconColorVar,
   percentChange,
-  isPositive,
+  isPositive = true,
   comparisonText,
   hoverShadowClass,
   style,
@@ -43,7 +44,8 @@ export function SectionMetricCard({
   bottomSlot,
 }: SectionMetricCardProps) {
   const TrendIcon = isPositive ? IconTrendingUp : IconTrendingDown;
-  const percent = Math.abs(percentChange);
+  const hasTrend = percentChange !== undefined;
+  const percent = Math.abs(percentChange ?? 0);
   const varianceColor =
     percent === 0
       ? "var(--grey-500)"
@@ -83,12 +85,14 @@ export function SectionMetricCard({
             <div>{bottomSlot}</div>
           ) : (
             <div className="flex items-center gap-2">
-              <div
-                className="flex items-center gap-1 text-xs font-medium"
-                style={{ color: varianceColor }}
-              >
-                <TrendIcon className="size-4" stroke={2} />~{percent}%
-              </div>
+              {hasTrend ? (
+                <div
+                  className="flex items-center gap-1 text-xs font-medium"
+                  style={{ color: varianceColor }}
+                >
+                  <TrendIcon className="size-4" stroke={2} />~{percent}%
+                </div>
+              ) : null}
               <span
                 className="text-xs font-medium"
                 style={{ color: "var(--grey-500)" }}

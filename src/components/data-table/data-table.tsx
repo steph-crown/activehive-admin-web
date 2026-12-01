@@ -44,6 +44,7 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 
+import { rowMatchesSearch } from "@/lib/table-filters";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -186,6 +187,7 @@ export function DataTable<TData extends { id: string | number }>({
     [],
   );
   const [pageSize, setPageSize] = React.useState(10);
+  const [internalPageIndex, setInternalPageIndex] = React.useState(0);
   const sortableId = React.useId();
   const sensors = useSensors(
     useSensor(MouseSensor, {}),
@@ -225,10 +227,16 @@ export function DataTable<TData extends { id: string | number }>({
   const displayData = React.useMemo(() => {
     if (isControlled) return data;
     if (!normalizedQuery) return data;
-    return data.filter((row) =>
-      JSON.stringify(row).toLowerCase().includes(normalizedQuery),
-    );
+    return data.filter((row) => rowMatchesSearch(row, normalizedQuery));
   }, [data, normalizedQuery, isControlled]);
+
+  const clientPageCount = Math.max(
+    Math.ceil(displayData.length / pageSize),
+    1,
+  );
+  const currentPageIndex = isControlled
+    ? pageIndex
+    : Math.min(internalPageIndex, clientPageCount - 1);
 
   const table = useReactTable({
     data: displayData,
@@ -240,7 +248,7 @@ export function DataTable<TData extends { id: string | number }>({
       columnFilters,
       pagination: isControlled
         ? { pageIndex: pageIndex, pageSize }
-        : { pageIndex: 0, pageSize: Math.max(displayData.length, 1) },
+        : { pageIndex: currentPageIndex, pageSize },
     },
     getRowId: getRowId || ((row) => String(row.id)),
     enableRowSelection: enableSelection,
@@ -253,7 +261,7 @@ export function DataTable<TData extends { id: string | number }>({
     },
     manualPagination: isControlled,
     manualSorting: isSortingControlled,
-    pageCount: isControlled ? (pageCount ?? -1) : undefined,
+    pageCount: isControlled ? (pageCount ?? -1) : clientPageCount,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
@@ -303,16 +311,48 @@ export function DataTable<TData extends { id: string | number }>({
   ];
   const skeletonColumns = finalColumns;
 
-  const canGoPrev = isControlled && pageIndex > 0;
+  const effectivePageCount = isControlled ? pageCount : clientPageCount;
+  const hasPageCount = effectivePageCount !== undefined && effectivePageCount > 0;
+  const canGoPrev = currentPageIndex > 0;
   const canGoNext = isControlled
     ? pageCount !== undefined
       ? pageIndex < pageCount - 1
       : data.length > 0
-    : false;
+    : currentPageIndex < clientPageCount - 1;
+
+  // Keep the controlled page in range, e.g. after deleting the last row of the last page.
+  React.useEffect(() => {
+    if (
+      isControlled &&
+      !isLoading &&
+      pageCount !== undefined &&
+      pageCount > 0 &&
+      pageIndex > pageCount - 1
+    ) {
+      onPageChange(pageCount - 1, pageSize);
+    }
+  }, [isControlled, isLoading, pageCount, pageIndex, pageSize, onPageChange]);
+
+  // Search changes restart client-side pagination.
+  React.useEffect(() => {
+    setInternalPageIndex(0);
+  }, [normalizedQuery]);
+
+  function goToPage(next: number) {
+    if (isControlled) {
+      onPageChange(next, pageSize);
+    } else {
+      setInternalPageIndex(Math.max(0, next));
+    }
+  }
 
   function handlePageSizeChange(newSize: number) {
     setPageSize(newSize);
-    onPageChange?.(0, newSize);
+    if (isControlled) {
+      onPageChange(0, newSize);
+    } else {
+      setInternalPageIndex(0);
+    }
   }
 
   return (
@@ -512,7 +552,7 @@ export function DataTable<TData extends { id: string | number }>({
         )}
       </div>
 
-      {isControlled && (
+      {(isControlled || displayData.length > 0) && (
         <div className="flex items-center justify-end px-1 py-2">
           <div className="text-muted-foreground hidden flex-1 text-sm lg:flex">
             {enableSelection ? (
@@ -521,7 +561,11 @@ export function DataTable<TData extends { id: string | number }>({
                 {table.getFilteredRowModel().rows.length} row(s) selected.
               </>
             ) : (
-              <>{table.getFilteredRowModel().rows.length} item(s) on this page.</>
+              <>
+                {isControlled
+                  ? `${table.getFilteredRowModel().rows.length} item(s) on this page.`
+                  : `${displayData.length} item(s) total.`}
+              </>
             )}
           </div>
           <div className="flex w-full items-center gap-8 lg:w-fit">
@@ -556,8 +600,8 @@ export function DataTable<TData extends { id: string | number }>({
                 <Skeleton className="h-4 w-44" />
               ) : (
                 <>
-                  Page {pageIndex + 1}
-                  {pageCount ? ` of ${pageCount}` : ""}
+                  Page {currentPageIndex + 1}
+                  {hasPageCount ? ` of ${effectivePageCount}` : ""}
                 </>
               )}
             </div>
@@ -567,7 +611,7 @@ export function DataTable<TData extends { id: string | number }>({
                   <Skeleton className="hidden h-9 w-9 rounded-md lg:flex" />
                   <Skeleton className="h-9 w-9 rounded-md" />
                   <Skeleton className="h-9 w-9 rounded-md" />
-                  {pageCount && (
+                  {hasPageCount && (
                     <Skeleton className="hidden h-9 w-9 rounded-md lg:flex" />
                   )}
                 </>
@@ -576,7 +620,7 @@ export function DataTable<TData extends { id: string | number }>({
                   <Button
                     variant="outline"
                     className="hidden h-8 w-8 p-0 lg:flex"
-                    onClick={() => onPageChange!(0, pageSize)}
+                    onClick={() => goToPage(0)}
                     disabled={!canGoPrev}
                   >
                     <span className="sr-only">Go to first page</span>
@@ -586,7 +630,7 @@ export function DataTable<TData extends { id: string | number }>({
                     variant="outline"
                     className="size-8"
                     size="icon"
-                    onClick={() => onPageChange!(pageIndex - 1, pageSize)}
+                    onClick={() => goToPage(currentPageIndex - 1)}
                     disabled={!canGoPrev}
                   >
                     <span className="sr-only">Go to previous page</span>
@@ -596,18 +640,18 @@ export function DataTable<TData extends { id: string | number }>({
                     variant="outline"
                     className="size-8"
                     size="icon"
-                    onClick={() => onPageChange!(pageIndex + 1, pageSize)}
+                    onClick={() => goToPage(currentPageIndex + 1)}
                     disabled={!canGoNext}
                   >
                     <span className="sr-only">Go to next page</span>
                     <IconChevronRight />
                   </Button>
-                  {pageCount && (
+                  {hasPageCount && (
                     <Button
                       variant="outline"
                       className="hidden size-8 lg:flex"
                       size="icon"
-                      onClick={() => onPageChange!(pageCount - 1, pageSize)}
+                      onClick={() => goToPage((effectivePageCount ?? 1) - 1)}
                       disabled={!canGoNext}
                     >
                       <span className="sr-only">Go to last page</span>

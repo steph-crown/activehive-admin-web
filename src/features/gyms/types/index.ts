@@ -1,4 +1,4 @@
-import type { UserAddress } from "@/features/users/types";
+import type { OperatingHours, UserAddress } from "@/features/users/types";
 
 export type GymAddress = UserAddress;
 
@@ -45,6 +45,12 @@ export type GymMembership = {
   member: GymMembershipMember | null;
 };
 
+export type GymApprovalStatus =
+  | "pending"
+  | "under_review"
+  | "approved"
+  | "rejected";
+
 export type Gym = {
   id: string;
   name: string;
@@ -60,21 +66,22 @@ export type Gym = {
     facebook?: string | null;
     twitterX?: string | null;
   } | null;
-  operatingHours: unknown | null;
-  amenities: unknown | null;
-  facilities: unknown | null;
+  operatingHours: OperatingHours | null;
+  amenities: string[] | null;
+  facilities: string[] | null;
   ownerId: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
   owner: GymOwner | null;
   trainers: GymTrainer[];
-  approvalStatus?: "pending" | "approved" | "rejected" | null;
-  /** When provided by the API; otherwise the list view uses placeholders. */
+  approvalStatus?: GymApprovalStatus | null;
   memberCount?: number | null;
   activeMemberCount?: number | null;
-  subscriptionPlanName?: string | null;
-  revenue?: string | null;
+  /** Lower-cased plan name from the API, or "" when the gym has no subscription. */
+  subscriptionPlan?: string | null;
+  /** List endpoint sends a number; detail endpoint sends a formatted string. */
+  revenue?: number | string | null;
 };
 
 export type GymLocationAddress = Omit<UserAddress, "street"> & { street?: string | null };
@@ -105,6 +112,8 @@ export type GymSubscription = {
   nextPaymentDate: string | null;
   isTrial: boolean;
   autoRenew: boolean;
+  /** Legacy plan enum (basic, premium, enterprise); may be null. */
+  plan?: string | null;
   [key: string]: unknown;
 };
 
@@ -125,7 +134,7 @@ export type GymDetailResponse = {
   gym: Gym;
   locations: GymLocation[];
   proposedLocations: ProposedLocation[];
-  staffMembers: unknown[];
+  staffMembers: Record<string, unknown>[];
   memberships: GymMembership[];
   subscription: GymSubscription | null;
   memberCount?: number;

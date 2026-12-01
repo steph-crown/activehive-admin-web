@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { Plus, X } from "lucide-react";
@@ -45,7 +45,15 @@ const editPlanSchema = yup.object({
     .number()
     .typeError("Price must be a number")
     .required("Price is required")
-    .min(0, "Price cannot be negative"),
+    .min(0, "Price cannot be negative")
+    .when("hasTrial", {
+      is: false,
+      then: (sch) =>
+        sch.moreThan(
+          0,
+          "A plan with no trial must have a price above 0, because a free plan cannot be charged",
+        ),
+    }),
   hasTrial: yup.boolean().required(),
   trialDays: yup
     .number()
@@ -53,13 +61,13 @@ const editPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .when("hasTrial", {
       is: true,
       then: (s) =>
         s.required("Trial days is required").min(1, "Must be at least 1 day"),
       otherwise: (s) => s.optional(),
     }),
-  isActive: yup.boolean().required(),
   isPopular: yup.boolean().required(),
   sortOrder: yup
     .number()
@@ -67,6 +75,8 @@ const editPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
+    .min(0, "Must be 0 or more")
     .optional(),
   features: yup
     .array()
@@ -84,6 +94,7 @@ const editPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .min(0, "Must be 0 or more")
     .optional(),
   maxLocations: yup
@@ -92,6 +103,7 @@ const editPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .min(0, "Must be 0 or more")
     .optional(),
   maxClassesPerMonth: yup
@@ -100,6 +112,7 @@ const editPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .min(0, "Must be 0 or more")
     .optional(),
 });
@@ -123,16 +136,13 @@ export function EditSubscriptionPlanDialog({
   const { data: availableFlags = [] } = usePlanFeatureFlagsQuery();
 
   const form = useForm<EditPlanFormValues>({
-    // Cast resolver to avoid overly strict generic mismatch between yup and react-hook-form
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver: yupResolver(editPlanSchema) as any,
+    resolver: yupResolver(editPlanSchema) as unknown as Resolver<EditPlanFormValues>,
     defaultValues: {
       name: "",
       description: "",
       price: "" as unknown as number,
       hasTrial: false,
       trialDays: null,
-      isActive: true,
       isPopular: false,
       sortOrder: null,
       features: [""],
@@ -156,7 +166,6 @@ export function EditSubscriptionPlanDialog({
         price: Number(plan.price),
         hasTrial: plan.trialDays != null && plan.trialDays > 0,
         trialDays: plan.trialDays ?? null,
-        isActive: plan.isActive,
         isPopular: plan.isPopular,
         sortOrder: plan.sortOrder ?? null,
         features: planFeatures.length > 0 ? planFeatures : [""],
@@ -199,8 +208,8 @@ export function EditSubscriptionPlanDialog({
           name: values.name,
           description: values.description ?? null,
           price: values.price,
-          trialDays: values.hasTrial ? (values.trialDays ?? null) : null,
-          isActive: values.isActive,
+          // The column can't be empty, so "no trial" is 0 days.
+          trialDays: values.hasTrial ? (values.trialDays ?? 0) : 0,
           isPopular: values.isPopular,
           sortOrder: values.sortOrder ?? null,
           features: (values.features ?? []).filter((f): f is string => Boolean(f)),
@@ -329,6 +338,14 @@ export function EditSubscriptionPlanDialog({
                 </FormItem>
               )}
             />
+
+            {hasTrial && (plan?.trialDays ?? 0) <= 0 && (
+              <p className="text-muted-foreground text-xs">
+                This plan was created without a trial. The API stores trial
+                eligibility when the plan is created, so turning the trial on
+                here may not give new subscribers a trial.
+              </p>
+            )}
 
             {hasTrial && (
               <FormField
@@ -483,23 +500,11 @@ export function EditSubscriptionPlanDialog({
               </div>
             </div>
 
+            <p className="text-muted-foreground text-xs">
+              To activate or deactivate this plan, use the row action in the
+              plans list.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="isActive"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Active</FormLabel>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
               <FormField
                 control={form.control}
                 name="isPopular"

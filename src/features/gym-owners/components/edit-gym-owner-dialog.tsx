@@ -24,7 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { yupPhoneRequired } from "@/lib/phone";
+import { changedPhoneOrUndefined, yupPhoneEditable } from "@/lib/phone";
 import { useUpdateGymOwnerMutation } from "../services";
 import type { GymOwner } from "../types";
 
@@ -35,7 +35,7 @@ const editGymOwnerSchema = yup.object({
     .required("Email is required"),
   firstName: yup.string().required("First name is required"),
   lastName: yup.string().required("Last name is required"),
-  phoneNumber: yupPhoneRequired(),
+  phoneNumber: yupPhoneEditable(),
 });
 
 type EditGymOwnerFormValues = yup.InferType<typeof editGymOwnerSchema>;
@@ -56,8 +56,8 @@ export function EditGymOwnerDialog({
     useUpdateGymOwnerMutation();
 
   const form = useForm<EditGymOwnerFormValues>({
-    // Cast resolver to avoid overly strict generic mismatch between yup and react-hook-form
-    resolver: yupResolver(editGymOwnerSchema) as any,
+    resolver: yupResolver(editGymOwnerSchema),
+    context: { originalPhone: owner?.phoneNumber ?? "" },
     defaultValues: {
       email: "",
       firstName: "",
@@ -83,7 +83,15 @@ export function EditGymOwnerDialog({
     try {
       await updateGymOwner({
         id: owner.id,
-        payload: values,
+        payload: {
+          email: values.email,
+          firstName: values.firstName,
+          lastName: values.lastName,
+          phoneNumber: changedPhoneOrUndefined(
+            values.phoneNumber,
+            owner.phoneNumber,
+          ),
+        },
       });
       showSuccess("Success", "Gym owner updated successfully");
       onOpenChange(false);

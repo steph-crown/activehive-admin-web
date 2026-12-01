@@ -1,18 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { authApi } from "./api";
-import type {
-  AuthCredentials,
-  AuthResponse,
-  RegisterResponse,
-  SignupPayload,
-} from "../types";
+import type { AuthCredentials, AuthResponse } from "../types";
 
 export const useLoginMutation = () =>
   useMutation<AuthResponse, Error, AuthCredentials>({
     mutationFn: async (payload) => authApi.login(payload),
   });
 
-export const useSignupMutation = () =>
-  useMutation<RegisterResponse, Error, SignupPayload>({
-    mutationFn: async (payload) => authApi.signup(payload),
+export const useForgotPasswordMutation = () =>
+  useMutation<unknown, Error, { email: string }>({
+    mutationFn: (payload) => authApi.forgotPassword(payload),
   });

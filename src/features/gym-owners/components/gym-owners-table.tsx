@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { type ColumnDef } from "@tanstack/react-table";
 import {
   IconCircleCheckFilled,
@@ -58,6 +59,10 @@ function GymOwnerActions({
 
   const isActive = owner.status === "active";
   const isPendingStatus = owner.status === "pending";
+  const applicationGymId = isPendingStatus ? owner.ownedGyms?.[0]?.id : undefined;
+  const hasStatusAction =
+    !isPendingStatus &&
+    (isActive ? Boolean(onDeactivateOwner) : Boolean(onActivateOwner));
 
   return (
     <DropdownMenu>
@@ -90,7 +95,14 @@ function GymOwnerActions({
             </DropdownMenuItem>
           </>
         )} */}
-        <DropdownMenuSeparator />
+        {applicationGymId && (
+          <DropdownMenuItem asChild>
+            <Link to={`/dashboard/gyms/${applicationGymId}`}>
+              Review application
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {hasStatusAction && <DropdownMenuSeparator />}
         {!isPendingStatus && isActive && onDeactivateOwner && (
           <DropdownMenuItem onClick={() => onDeactivateOwner(owner)}>
             Deactivate

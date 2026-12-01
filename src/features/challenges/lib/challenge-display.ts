@@ -1,6 +1,7 @@
 import type { ChallengeStatus, ChallengeType } from "../types";
 
 export const challengeTypeLabel: Record<ChallengeType, string> = {
+  streak: "Streak",
   fitness: "Fitness",
   weight_loss: "Weight loss",
   attendance: "Attendance",
@@ -9,7 +10,6 @@ export const challengeTypeLabel: Record<ChallengeType, string> = {
 };
 
 export function challengeDurationLabel(days: number): string {
-  if (days === 0) return "Same day";
   if (days === 1) return "1 day";
   return `${days} days`;
 }

@@ -3,7 +3,12 @@ import * as yup from "yup";
 import { isFutureDateInput } from "./challenge-form-utils";
 import type { ChallengeStatus, ChallengeType } from "../types";
 
-export const CHALLENGE_TYPES: ChallengeType[] = [
+/** The API only accepts streak challenges for now. */
+export const CHALLENGE_TYPES: ChallengeType[] = ["streak"];
+
+/** Older types may still exist on saved rows; they can be shown but not chosen. */
+export const KNOWN_CHALLENGE_TYPES: ChallengeType[] = [
+  "streak",
   "fitness",
   "weight_loss",
   "attendance",
@@ -56,7 +61,7 @@ const sharedFields = {
   description: yup.string().nullable(),
   type: yup
     .mixed<ChallengeType>()
-    .oneOf(CHALLENGE_TYPES)
+    .oneOf(KNOWN_CHALLENGE_TYPES)
     .required("Type is required"),
   ...dateFields,
   rewardPoints: yup
@@ -65,8 +70,13 @@ const sharedFields = {
       originalValue === "" ? undefined : value,
     )
     .typeError("Reward must be a number")
-    .required("Reward is required")
-    .min(0, "Reward cannot be negative"),
+    // A streak's score is the streak itself, so it carries no reward points.
+    .when("type", {
+      is: "streak",
+      then: (schema) => schema.notRequired(),
+      otherwise: (schema) =>
+        schema.required("Reward is required").min(0, "Reward cannot be negative"),
+    }),
 };
 
 export const createChallengeFormSchema = yup.object(sharedFields);
@@ -92,7 +102,7 @@ export type ChallengeFormValues = {
 export const emptyChallengeFormValues: ChallengeFormValues = {
   name: "",
   description: "",
-  type: "fitness",
+  type: "streak",
   startsAt: "",
   endsAt: "",
   rewardPoints: "",

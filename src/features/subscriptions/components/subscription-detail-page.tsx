@@ -18,6 +18,9 @@ import {
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { cn, formatDate } from "@/lib/utils";
+import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
+import { QueryError } from "@/components/molecules/query-error";
+import { hasRealTrial, showsNextPayment } from "../lib/subscription-display";
 import { useSubscriptionDetailQuery, useRenewalHistoryQuery } from "../services";
 import type { SubscriptionRenewalHistory } from "../types";
 
@@ -72,13 +75,19 @@ function DateVal({ date }: { date: string | null | undefined }) {
 }
 
 export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPageProps) {
-  const { data: sub, isLoading: subLoading, error: subError } =
-    useSubscriptionDetailQuery(subscriptionId);
+  const {
+    data: sub,
+    isLoading: subLoading,
+    error: subError,
+    refetch: refetchSub,
+  } = useSubscriptionDetailQuery(subscriptionId);
 
-  const { data: history, isLoading: historyLoading } =
-    useRenewalHistoryQuery(subscriptionId);
-
-  const price = sub ? Number(sub.pricing.amount) : null;
+  const {
+    data: history,
+    isLoading: historyLoading,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useRenewalHistoryQuery(subscriptionId);
 
   return (
     <SidebarProvider>
@@ -101,9 +110,11 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
 
                 {/* Error */}
                 {subError && !subLoading && (
-                  <p className="text-destructive text-sm">
-                    Failed to load subscription. Please try again.
-                  </p>
+                  <QueryError
+                    error={subError}
+                    title="Failed to load subscription"
+                    onRetry={() => void refetchSub()}
+                  />
                 )}
 
                 {sub && !subLoading && (
@@ -155,9 +166,7 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                             </Badge>
                           </F>
                           <F label="Price">
-                            {price != null && Number.isFinite(price)
-                              ? `₦${price.toLocaleString()}`
-                              : String(sub.pricing.amount)}{" "}
+                            {formatMoneyDisplayAsNgn(sub.pricing.amount)}{" "}
                             <span className="text-muted-foreground font-normal">
                               / {sub.pricing.billingPeriod}
                             </span>
@@ -177,14 +186,20 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                         <CardDescription>Trial and subscription date timeline.</CardDescription>
                       </CardHeader>
                       <CardContent className="grid gap-4 text-sm">
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                          <F label="Trial start"><DateVal date={sub.trialStartDate} /></F>
-                          <F label="Trial end"><DateVal date={sub.trialEndDate} /></F>
-                        </div>
+                        {hasRealTrial(sub.trialStartDate, sub.trialEndDate) ? (
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <F label="Trial start"><DateVal date={sub.trialStartDate} /></F>
+                            <F label="Trial end"><DateVal date={sub.trialEndDate} /></F>
+                          </div>
+                        ) : (
+                          <p className="text-muted-foreground text-sm">
+                            No trial period for this subscription.
+                          </p>
+                        )}
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                           <F label="Subscription start"><DateVal date={sub.subscriptionStartDate} /></F>
                           <F label="Subscription end"><DateVal date={sub.subscriptionEndDate} /></F>
-                          <F label="Next payment"><DateVal date={sub.nextPaymentDate} /></F>
+                          <F label="Next payment"><DateVal date={showsNextPayment(sub.status) ? sub.nextPaymentDate : null} /></F>
                         </div>
                       </CardContent>
                     </Card>
@@ -227,15 +242,26 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                     {/* Renewal history */}
                     <Card>
                       <CardHeader>
-                        <CardTitle>Renewal history</CardTitle>
-                        <CardDescription>A record of all past renewals and plan changes.</CardDescription>
+                        <CardTitle>Renewal attempts</CardTitle>
+                        <CardDescription>
+                          Renewals started from the admin panel. Amounts are the price quoted
+                          when the renewal was started, not confirmed payments. Plan changes and
+                          automatic renewals are not listed here.
+                        </CardDescription>
                       </CardHeader>
                       <CardContent>
                         {historyLoading && (
                           <CardFieldsSkeleton fields={3} />
                         )}
-                        {!historyLoading && (!history || history.length === 0) && (
-                          <p className="text-muted-foreground text-sm">No renewal history yet.</p>
+                        {!historyLoading && historyError && (
+                          <QueryError
+                            error={historyError}
+                            title="Could not load renewal history"
+                            onRetry={() => void refetchHistory()}
+                          />
+                        )}
+                        {!historyLoading && !historyError && (!history || history.length === 0) && (
+                          <p className="text-muted-foreground text-sm">No renewal attempts yet.</p>
                         )}
                         {!historyLoading && history && history.length > 0 && (
                           <div className="divide-y divide-border">
@@ -280,9 +306,7 @@ function RenewalRow({ entry }: { entry: SubscriptionRenewalHistory }) {
       </div>
       <div className="text-right shrink-0 space-y-1">
         <p className="font-medium">
-          {entry.amountPaid != null
-            ? `₦${Number(entry.amountPaid).toLocaleString()}`
-            : "—"}
+          {formatMoneyDisplayAsNgn(entry.amountPaid)}
         </p>
         <p className="text-xs text-muted-foreground">{formatDate(entry.createdAt)}</p>
       </div>

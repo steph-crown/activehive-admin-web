@@ -1,6 +1,12 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SortingState } from "@tanstack/react-table";
+import { QueryError } from "@/components/molecules/query-error";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { gymOwnersQueryKeys } from "@/features/gym-owners/services/queries";
+import { dashboardQueryKeys } from "@/features/dashboard/services/queries";
+import { useAdminSubscriptionPlansQuery } from "@/features/subscriptions/services/queries";
+import { rowMatchesDateField } from "@/lib/table-filters";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import { SectionCardsSkeleton } from "@/features/dashboard/components/dashboard-skeleton";
@@ -14,7 +20,6 @@ import { gymsQueryKeys, useGymsQuery } from "../services";
 import type { GymsListParams } from "../services/api";
 import type { Gym } from "../types";
 import {
-  GYM_PLAN_FILTER_OPTIONS,
   toGymListRow,
   type GymListRow,
 } from "../lib/gym-list-display";
@@ -29,8 +34,8 @@ const APPROVAL_OPTIONS = [
   { value: "all", label: "All approvals" },
   { value: "pending", label: "Pending" },
   { value: "approved", label: "Approved" },
+  { value: "under_review", label: "Under review" },
   { value: "rejected", label: "Rejected" },
-  { value: "none", label: "No approval" },
 ];
 
 const ACTIVE_OPTIONS = [
@@ -49,7 +54,8 @@ export function GymsPage() {
     gym: GymListRow;
     mode: "approve" | "reject";
   } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [approvalFilter, setApprovalFilter] = useState("all");
   const [activeFilter, setActiveFilter] = useState("all");
@@ -66,10 +72,6 @@ export function GymsPage() {
     }
     if (activeFilter === "active") params.isActive = true;
     if (activeFilter === "inactive") params.isActive = false;
-    if (dateFilter) {
-      params.dateFrom = dateFilter;
-      params.dateTo = dateFilter;
-    }
     if (planFilter !== "all") {
       params.subscriptionPlan = planFilter;
     }
@@ -85,30 +87,59 @@ export function GymsPage() {
     searchQuery,
     approvalFilter,
     activeFilter,
-    dateFilter,
     planFilter,
     sorting,
   ]);
 
-  const { data: response, isLoading, error } = useGymsQuery(apiParams);
+  const {
+    data: response,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useGymsQuery(apiParams);
 
-  const listRows = useMemo(
-    () => (response?.data ?? []).map(toGymListRow),
-    [response],
+  const { data: gymOwnerPlans } = useAdminSubscriptionPlansQuery("gym_owner");
+  const planOptions = useMemo(
+    () => [
+      { value: "all", label: "All plans" },
+      ...Array.from(
+        new Set((gymOwnerPlans ?? []).map((p) => p.name.trim()).filter(Boolean)),
+      ).map((name) => ({ value: name.toLowerCase(), label: name })),
+    ],
+    [gymOwnerPlans],
   );
 
-  const summary = useMemo(() => {
-    const totalGyms = response?.pagination.total ?? listRows.length;
-    const activeGyms = listRows.filter((g) => g.isActive).length;
-    const pendingApproval = listRows.filter(
-      (g) => g.approvalStatus === "pending",
-    ).length;
-    const totalMembers = listRows.reduce(
-      (sum, g) => sum + g.displayMemberTotal,
-      0,
-    );
-    return { totalGyms, activeGyms, pendingApproval, totalMembers };
-  }, [listRows, response]);
+  // The API has no date filter for gyms, so this filters the rows on the current page.
+  const listRows = useMemo(
+    () =>
+      (response?.data ?? [])
+        .filter((g) => rowMatchesDateField(g.createdAt, dateFilter))
+        .map(toGymListRow),
+    [response, dateFilter],
+  );
+
+  // Totals come from unfiltered, single-row queries so they cover every gym, not one page.
+  const totalGymsQuery = useGymsQuery({ page: 1, limit: 1 });
+  const activeGymsQuery = useGymsQuery({ page: 1, limit: 1, isActive: true });
+  const pendingGymsQuery = useGymsQuery({
+    page: 1,
+    limit: 1,
+    approvalStatus: "pending",
+  });
+
+  const summary = useMemo(
+    () => ({
+      totalGyms: totalGymsQuery.data?.pagination.total,
+      activeGyms: activeGymsQuery.data?.pagination.total,
+      pendingApproval: pendingGymsQuery.data?.pagination.total,
+      totalMembers: listRows.reduce(
+        (sum, g) => sum + (g.displayMemberTotal ?? 0),
+        0,
+      ),
+    }),
+    [totalGymsQuery.data, activeGymsQuery.data, pendingGymsQuery.data, listRows],
+  );
 
   const pageCount = response?.pagination.totalPages;
 
@@ -148,21 +179,23 @@ export function GymsPage() {
                   }}
                   onFinalized={() => {
                     void queryClient.invalidateQueries({
-                      queryKey: gymsQueryKeys.list(),
+                      queryKey: gymsQueryKeys.all,
+                    });
+                    void queryClient.invalidateQueries({
+                      queryKey: gymOwnersQueryKeys.all,
+                    });
+                    void queryClient.invalidateQueries({
+                      queryKey: dashboardQueryKeys.all,
                     });
                   }}
                 />
 
-                {isLoading ? (
+                {isLoading && !response ? (
                   <>
                     <SectionCardsSkeleton />
                     <TableCardSkeleton rows={8} columns={8} />
                   </>
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading gyms. Check console for details.
-                  </div>
-                ) : response ? (
+                ) : (
                   <>
                     <GymsSummaryCards
                       totalGyms={summary.totalGyms}
@@ -171,9 +204,9 @@ export function GymsPage() {
                       totalMembers={summary.totalMembers}
                     />
                     <TableFilterBar
-                      searchValue={searchQuery}
+                      searchValue={searchInput}
                       onSearchChange={(v) => {
-                        setSearchQuery(v);
+                        setSearchInput(v);
                         setPage(1);
                       }}
                       searchPlaceholder="Search gyms..."
@@ -211,40 +244,49 @@ export function GymsPage() {
                               setPage(1);
                             }}
                             placeholder="Plans"
-                            options={GYM_PLAN_FILTER_OPTIONS}
+                            options={planOptions}
                             aria-label="Filter by subscription plan"
                           />
                         </>
                       }
                     />
-                    <GymsTable
-                      data={listRows}
-                      onActivateGym={(gym: GymListRow) =>
-                        setStatusAction({ gym, type: "activate" })
-                      }
-                      onDeactivateGym={(gym: GymListRow) =>
-                        setStatusAction({ gym, type: "deactivate" })
-                      }
-                      onApproveApplication={(gym: GymListRow) =>
-                        setFinalizeApp({ gym, mode: "approve" })
-                      }
-                      onRejectApplication={(gym: GymListRow) =>
-                        setFinalizeApp({ gym, mode: "reject" })
-                      }
-                      pageIndex={page - 1}
-                      pageCount={pageCount}
-                      onPageChange={(pageIndex, pageSize) => {
-                        setPage(pageIndex + 1);
-                        setLimit(pageSize);
-                      }}
-                      sorting={sorting}
-                      onSortingChange={(nextSorting) => {
-                        setSorting(nextSorting);
-                        setPage(1);
-                      }}
-                    />
+                    {error && !response ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load gyms"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
+                      <GymsTable
+                        data={listRows}
+                        isLoading={isFetching && !response}
+                        onActivateGym={(gym: GymListRow) =>
+                          setStatusAction({ gym, type: "activate" })
+                        }
+                        onDeactivateGym={(gym: GymListRow) =>
+                          setStatusAction({ gym, type: "deactivate" })
+                        }
+                        onApproveApplication={(gym: GymListRow) =>
+                          setFinalizeApp({ gym, mode: "approve" })
+                        }
+                        onRejectApplication={(gym: GymListRow) =>
+                          setFinalizeApp({ gym, mode: "reject" })
+                        }
+                        pageIndex={page - 1}
+                        pageCount={pageCount}
+                        onPageChange={(pageIndex, pageSize) => {
+                          setPage(pageIndex + 1);
+                          setLimit(pageSize);
+                        }}
+                        sorting={sorting}
+                        onSortingChange={(nextSorting) => {
+                          setSorting(nextSorting);
+                          setPage(1);
+                        }}
+                      />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { DataTable } from "@/components/data-table/data-table";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { useState } from "react";
+import { QueryError } from "@/components/molecules/query-error";
 import {
   useDashboardDocumentsQuery,
   useDashboardStatsQuery,
@@ -13,20 +13,24 @@ import {
 } from "./dashboard-skeleton";
 import { MembersChart } from "./members-chart";
 import { recentActivitiesColumns } from "./recent-activities-columns";
-import { RevenueChart } from "./revenue-chart";
+import { GymsChart } from "./revenue-chart";
 import { SectionCards } from "./section-cards";
 import { SiteHeader } from "./site-header";
 
 export function DashboardPage() {
-  const [searchQuery] = useState("");
-  const [dateFilter] = useState("");
+  const {
+    data,
+    isLoading,
+    error: activitiesError,
+    refetch: refetchActivities,
+  } = useDashboardDocumentsQuery();
 
-  const { data, isLoading } = useDashboardDocumentsQuery({
-    search: searchQuery || undefined,
-    dateFrom: dateFilter || undefined,
-  });
-
-  const { data: stats, isLoading: statsLoading } = useDashboardStatsQuery();
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    error: statsError,
+    refetch: refetchStats,
+  } = useDashboardStatsQuery();
 
   return (
     <SidebarProvider>
@@ -48,10 +52,20 @@ export function DashboardPage() {
                 </>
               ) : (
                 <>
-                  <SectionCards stats={stats} />
+                  {statsError ? (
+                    <div className="px-4 lg:px-6">
+                      <QueryError
+                        error={statsError}
+                        title="Could not load dashboard statistics"
+                        onRetry={() => void refetchStats()}
+                      />
+                    </div>
+                  ) : (
+                    <SectionCards stats={stats} />
+                  )}
                   <div className="px-4 lg:px-6">
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                      <RevenueChart />
+                      <GymsChart />
                       <MembersChart />
                     </div>
                   </div>
@@ -61,23 +75,21 @@ export function DashboardPage() {
                         <h2 className="text-grey-900 text-lg font-semibold">
                           Recent activities
                         </h2>
-                        {/* <TableFilterBar
-                          className="mt-4"
-                          searchValue={searchQuery}
-                          onSearchChange={setSearchQuery}
-                          searchPlaceholder="Search activities..."
-                          dateValue={dateFilter}
-                          onDateChange={setDateFilter}
-                        /> */}
                         {isLoading ? (
                           <DashboardTableSkeleton />
+                        ) : activitiesError ? (
+                          <QueryError
+                            error={activitiesError}
+                            title="Could not load recent activities"
+                            onRetry={() => void refetchActivities()}
+                          />
                         ) : (
                           <DataTable
                             data={data ?? []}
                             columns={recentActivitiesColumns}
                             enableDrag={false}
                             enableSelection={false}
-                            getRowId={(row) => row.id.toString()}
+                            getRowId={(row) => row.id}
                             emptyMessage="No recent activities."
                           />
                         )}

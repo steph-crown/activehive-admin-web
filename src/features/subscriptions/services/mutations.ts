@@ -8,6 +8,7 @@ import {
 } from "./api";
 import {
   adminSubscriptionPlansQueryKeys,
+  renewalHistoryQueryKeys,
   subscriptionPlansQueryKeys,
   subscriptionsQueryKeys,
 } from "./queries";
@@ -26,6 +27,9 @@ const invalidatePlans = (
   });
   queryClient.invalidateQueries({
     queryKey: adminSubscriptionPlansQueryKeys.list(),
+  });
+  queryClient.invalidateQueries({
+    queryKey: [...subscriptionPlansQueryKeys.all, "detail"],
   });
 };
 
@@ -130,9 +134,9 @@ export const useRenewSubscriptionMutation = () => {
       payload?: RenewSubscriptionPayload;
     }) => subscriptionsApi.renewSubscription(subscriptionId, payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: subscriptionsQueryKeys.list(),
-      });
+      // The list, stats card, detail page and renewal history all change.
+      queryClient.invalidateQueries({ queryKey: subscriptionsQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: renewalHistoryQueryKeys.all });
     },
   });
 };

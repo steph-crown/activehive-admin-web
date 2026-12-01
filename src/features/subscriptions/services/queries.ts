@@ -70,13 +70,6 @@ export const useSubscriptionDetailQuery = (id: string | undefined) =>
     enabled: Boolean(id),
   });
 
-/** Public active plans — only isActive=true plans. Used by gym-owner-facing plan pickers. */
-export const useSubscriptionPlansQuery = (planType: "gym_owner" | "trainer") =>
-  useQuery<SubscriptionPlan[]>({
-    queryKey: subscriptionPlansQueryKeys.list(planType),
-    queryFn: () => subscriptionsApi.getActivePlans(planType),
-  });
-
 /** Admin plans list — includes inactive plans. Use this in admin management pages. */
 export const useAdminSubscriptionPlansQuery = (
   planType?: "gym_owner" | "trainer",

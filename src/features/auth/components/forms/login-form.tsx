@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { apiClient } from "@/lib/api-client";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
@@ -46,7 +47,11 @@ const resolveSession = (response: AuthResponse) => {
     throw new Error(response.message ?? "Invalid login response from server");
   }
 
-  return { token, user };
+  return {
+    token,
+    refreshToken: response.refreshToken ?? response.data?.refreshToken,
+    user,
+  };
 };
 
 export function LoginForm({
@@ -54,6 +59,7 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"form">) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showSuccess, showError } = useToast();
   const { mutateAsync: login, isPending } = useLoginMutation();
   const setSession = useAuthStore((state) => state.setSession);
@@ -72,19 +78,24 @@ export function LoginForm({
       const response = await login(data);
       const session = resolveSession(response);
 
-      // Check if user status is pending
-      if (session.user.status === "pending") {
-        setSession(session);
-        showSuccess("Login successful", "Your account is pending approval.");
-        navigate("/pending-approval");
-        form.reset();
+      if (session.user.role !== "admin") {
+        // Close the session we just opened; this app is for admins only.
+        if (session.refreshToken) {
+          void apiClient
+            .post("/api/auth/logout", { refreshToken: session.refreshToken })
+            .catch(() => undefined);
+        }
+        showError(
+          "Admins only",
+          "This account doesn't have access to the admin app.",
+        );
         return;
       }
 
       setSession(session);
       showSuccess("Success", "Login successful");
-      navigate("/dashboard");
-      form.reset();
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from ?? "/dashboard", { replace: true });
     } catch (error) {
       showError(
         "Unable to sign in",
@@ -205,12 +216,6 @@ export function LoginForm({
             </svg>
             Login with Google
           </Button> */}
-        </div>
-        <div className="text-center text-sm">
-          Don&apos;t have an account?{" "}
-          <Link to="/signup" className="underline underline-offset-4">
-            Sign up
-          </Link>
         </div>
       </form>
     </Form>

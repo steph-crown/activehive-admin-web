@@ -53,7 +53,9 @@ function makeLocationsColumns({
       if (!address) return <span className="text-muted-foreground">N/A</span>;
       return (
         <div className="text-sm">
-          {address.street}, {address.city}, {address.state} {address.zipCode}
+          {[address.street, address.city, [address.state, address.zipCode].filter(Boolean).join(" ")]
+            .filter(Boolean)
+            .join(", ") || <span className="text-muted-foreground">N/A</span>}
         </div>
       );
     },
@@ -100,6 +102,9 @@ function makeLocationsColumns({
     header: "Staff",
     cell: ({ row }) => {
       const staff = row.original.staff;
+      if (staff === undefined) {
+        return <span className="text-muted-foreground text-sm">—</span>;
+      }
       return (
         <div className="text-sm">
           {Array.isArray(staff) && staff.length > 0 ? (

@@ -1,6 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { gymsApi } from "./api";
-import type { GymsListParams } from "./api";
+import type {
+  GymActivityRow,
+  GymMemberRow,
+  GymPageParams,
+  GymsListParams,
+} from "./api";
 import type { PaginatedResponse } from "@/lib/types";
 import type {
   Gym,
@@ -20,6 +25,30 @@ export const useGymsQuery = (params: GymsListParams = {}) =>
   useQuery<PaginatedResponse<Gym>>({
     queryKey: [...gymsQueryKeys.list(), params],
     queryFn: () => gymsApi.getGyms(params),
+    placeholderData: keepPreviousData,
+  });
+
+export const useGymMembersQuery = (
+  id: string,
+  params: GymPageParams,
+  enabled = true,
+) =>
+  useQuery<PaginatedResponse<GymMemberRow>>({
+    queryKey: [...gymsQueryKeys.all, "members", id, params],
+    queryFn: () => gymsApi.getGymMembers(id, params),
+    enabled: Boolean(id) && enabled,
+    placeholderData: keepPreviousData,
+  });
+
+export const useGymActivityQuery = (
+  id: string,
+  params: GymPageParams,
+  enabled = true,
+) =>
+  useQuery<PaginatedResponse<GymActivityRow>>({
+    queryKey: [...gymsQueryKeys.all, "activity", id, params],
+    queryFn: () => gymsApi.getGymActivity(id, params),
+    enabled: Boolean(id) && enabled,
     placeholderData: keepPreviousData,
   });
 

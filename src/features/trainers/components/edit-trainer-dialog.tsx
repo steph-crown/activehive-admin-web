@@ -24,7 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { yupPhoneRequired } from "@/lib/phone";
+import { changedPhoneOrUndefined, yupPhoneEditable } from "@/lib/phone";
 import { useUpdateTrainerMutation } from "../services";
 import type { Trainer } from "../types";
 
@@ -35,7 +35,7 @@ const editTrainerSchema = yup.object({
     .required("Email is required"),
   firstName: yup.string().required("First name is required"),
   lastName: yup.string().required("Last name is required"),
-  phoneNumber: yupPhoneRequired(),
+  phoneNumber: yupPhoneEditable(),
 });
 
 type EditTrainerFormValues = yup.InferType<typeof editTrainerSchema>;
@@ -55,7 +55,8 @@ export function EditTrainerDialog({
   const { mutateAsync: updateTrainer, isPending } = useUpdateTrainerMutation();
 
   const form = useForm<EditTrainerFormValues>({
-    resolver: yupResolver(editTrainerSchema) as any,
+    resolver: yupResolver(editTrainerSchema),
+    context: { originalPhone: trainer?.phoneNumber ?? "" },
     defaultValues: {
       email: "",
       firstName: "",
@@ -81,7 +82,15 @@ export function EditTrainerDialog({
     try {
       await updateTrainer({
         id: trainer.id,
-        payload: values,
+        payload: {
+          email: values.email,
+          firstName: values.firstName,
+          lastName: values.lastName,
+          phoneNumber: changedPhoneOrUndefined(
+            values.phoneNumber,
+            trainer.phoneNumber,
+          ),
+        },
       });
       showSuccess("Success", "Trainer updated successfully");
       onOpenChange(false);

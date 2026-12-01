@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { useMemo } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 import {
   IconCircleCheckFilled,
@@ -21,7 +22,18 @@ import { formatDate } from "@/lib/utils";
 import type { User } from "../types";
 import { roleDisplayMap } from "../types/role";
 
-export const usersColumns: ColumnDef<User>[] = [
+export type UsersTableActions = {
+  onViewUser?: (user: User) => void;
+  onEditUser?: (user: User) => void;
+  onDeleteUser?: (user: User) => void;
+};
+
+export function makeUsersColumns({
+  onViewUser,
+  onEditUser,
+  onDeleteUser,
+}: UsersTableActions): ColumnDef<User>[] {
+  return [
   {
     id: "select",
     header: ({ table }) => (
@@ -97,6 +109,9 @@ export const usersColumns: ColumnDef<User>[] = [
     header: "Gyms",
     cell: ({ row }) => {
       const gyms = row.original.ownedGyms;
+      if (!gyms) {
+        return <span className="text-muted-foreground text-sm">—</span>;
+      }
       return (
         <div className="text-sm">
           {gyms.length > 0 ? (
@@ -130,7 +145,7 @@ export const usersColumns: ColumnDef<User>[] = [
   },
   {
     id: "actions",
-    cell: () => (
+    cell: ({ row }) => (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -142,26 +157,45 @@ export const usersColumns: ColumnDef<User>[] = [
             <span className="sr-only">Open menu</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-32">
-          <DropdownMenuItem>View Details</DropdownMenuItem>
-          <DropdownMenuItem>Edit</DropdownMenuItem>
+        <DropdownMenuContent align="end" className="w-36">
+          <DropdownMenuItem onClick={() => onViewUser?.(row.original)}>
+            View Details
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => onEditUser?.(row.original)}>
+            Edit
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => onDeleteUser?.(row.original)}
+          >
+            Delete
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     ),
   },
 ];
+}
 
-type UsersTableProps = {
+type UsersTableProps = UsersTableActions & {
   data: User[];
 };
 
-export function UsersTable({ data }: UsersTableProps) {
+export function UsersTable({
+  data,
+  onViewUser,
+  onEditUser,
+  onDeleteUser,
+}: UsersTableProps) {
+  const columns = useMemo(
+    () => makeUsersColumns({ onViewUser, onEditUser, onDeleteUser }),
+    [onViewUser, onEditUser, onDeleteUser],
+  );
   return (
     <DataTable
       data={data}
-      columns={usersColumns}
+      columns={columns}
       enableDrag={false}
       enableSelection={true}
       getRowId={(row) => row.id}

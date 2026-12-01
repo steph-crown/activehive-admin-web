@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { queryClient } from "@/lib/query-client";
+import { tokenStorage } from "@/lib/token-storage";
 
 export type AuthUser = {
   id: string;
@@ -14,40 +16,55 @@ type AuthStore = {
   user: AuthUser | null;
   token: string | null;
   isAuthenticated: boolean;
-  setSession: (payload: { user: AuthUser; token: string }) => void;
+  setSession: (payload: {
+    user: AuthUser;
+    token: string;
+    refreshToken?: string | null;
+  }) => void;
+  setTokens: (token: string, refreshToken: string) => void;
+  /** Ends the session only if it still uses the token that was rejected. */
+  expireSession: (rejectedToken: string) => void;
   logout: () => void;
 };
 
-const persistToken = (token: string | null) => {
-  if (typeof window === "undefined") return;
+const signedOut = { user: null, token: null, isAuthenticated: false };
 
-  if (token) {
-    window.localStorage.setItem("activehive_token", token);
-    return;
-  }
-
-  window.localStorage.removeItem("activehive_token");
-};
-
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
-  token: null,
-  isAuthenticated: false,
-  setSession: ({ user, token }) => {
-    persistToken(token);
-
-    set({
-      user,
-      token,
-      isAuthenticated: true,
-    });
+  token: tokenStorage.getAccessToken(),
+  isAuthenticated: Boolean(tokenStorage.getAccessToken()),
+  setSession: ({ user, token, refreshToken }) => {
+    queryClient.clear();
+    tokenStorage.setTokens(token, refreshToken ?? null);
+    set({ user, token, isAuthenticated: true });
+  },
+  setTokens: (token, refreshToken) => {
+    tokenStorage.setTokens(token, refreshToken);
+    set({ token, isAuthenticated: true });
+  },
+  expireSession: (rejectedToken) => {
+    if (tokenStorage.getAccessToken() !== rejectedToken) return;
+    queryClient.clear();
+    tokenStorage.clear();
+    set(signedOut);
   },
   logout: () => {
-    persistToken(null);
-    set({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-    });
+    if (!get().isAuthenticated && !tokenStorage.getAccessToken()) return;
+    queryClient.clear();
+    tokenStorage.clear();
+    set(signedOut);
   },
 }));
+
+// Keep other tabs in step when one signs in or out.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== "activehive_token") return;
+    if (!event.newValue) {
+      queryClient.clear();
+      useAuthStore.setState(signedOut);
+    } else {
+      useAuthStore.setState({ token: event.newValue, isAuthenticated: true });
+    }
+  });
+}

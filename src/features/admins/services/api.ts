@@ -33,13 +33,11 @@ export const adminsApi = {
       params: { role: "admin", ...params },
     });
   },
-  createAdmin: async (payload: CreateAdminFormData): Promise<Admin> => {
-    const secretKey =
-      import.meta.env.VITE_ADMIN_SECRET_KEY ?? "admin_activehive_api_secret";
-    return await apiClient.post<Admin>("/api/admin/create", {
-      ...payload,
-      secretKey,
-    });
+  /** The secret is typed by the person creating the admin; it is never bundled. */
+  createAdmin: async (
+    payload: CreateAdminFormData & { secretKey: string },
+  ): Promise<Admin> => {
+    return await apiClient.post<Admin>("/api/admin/create", payload);
   },
   updateAdmin: async (
     id: string,

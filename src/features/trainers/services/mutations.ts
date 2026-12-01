@@ -1,3 +1,4 @@
+import { usersQueryKeys } from "@/features/users/services/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { trainersApi, type UpdateTrainerPayload } from "./api";
@@ -7,6 +8,7 @@ const invalidateTrainers = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({
     queryKey: trainersQueryKeys.list(),
   });
+  queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
 };
 
 export const useUpdateTrainerMutation = () => {

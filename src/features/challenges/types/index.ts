@@ -1,4 +1,5 @@
 export type ChallengeType =
+  | "streak"
   | "fitness"
   | "weight_loss"
   | "attendance"
@@ -19,7 +20,7 @@ export type ChallengeSchedule = {
 };
 
 export type ChallengeRewards = {
-  points: number;
+  points?: number;
   badge?: string | null;
   description?: string | null;
 };

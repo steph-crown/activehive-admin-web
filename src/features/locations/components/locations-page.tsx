@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { QueryError } from "@/components/molecules/query-error";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
@@ -34,7 +36,8 @@ export function LocationsPage() {
     location: Location;
     type: LocationActionType;
   } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [hqFilter, setHqFilter] = useState("all");
@@ -52,7 +55,12 @@ export function LocationsPage() {
     return params;
   }, [page, limit, searchQuery, activeFilter]);
 
-  const { data: response, isLoading, error } = useLocationsQuery(apiParams);
+  const {
+    data: response,
+    isLoading,
+    error,
+    refetch,
+  } = useLocationsQuery(apiParams);
 
   // dateFilter and hqFilter have no API support — applied client-side on current page.
   const filteredData = useMemo(() => {
@@ -100,23 +108,22 @@ export function LocationsPage() {
                   }}
                 />
 
-                {isLoading ? (
+                {isLoading && !response ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading locations. Check console for details.
-                  </div>
-                ) : response ? (
+                ) : (
                   <>
                     <TableFilterBar
-                      searchValue={searchQuery}
+                      searchValue={searchInput}
                       onSearchChange={(v) => {
-                        setSearchQuery(v);
+                        setSearchInput(v);
                         setPage(1);
                       }}
                       searchPlaceholder="Search locations..."
                       dateValue={dateFilter}
-                      onDateChange={setDateFilter}
+                      onDateChange={(value) => {
+                        setDateFilter(value);
+                        setPage(1);
+                      }}
                       extraFilters={
                         <>
                           <TableFilterSelect
@@ -131,7 +138,10 @@ export function LocationsPage() {
                           />
                           <TableFilterSelect
                             value={hqFilter}
-                            onValueChange={setHqFilter}
+                            onValueChange={(value) => {
+                              setHqFilter(value);
+                              setPage(1);
+                            }}
                             placeholder="Site type"
                             options={HQ_OPTIONS}
                             aria-label="Filter by headquarters"
@@ -139,6 +149,13 @@ export function LocationsPage() {
                         </>
                       }
                     />
+                    {error && !response ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load locations"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
                     <LocationsTable
                       data={filteredData}
                       onViewDetails={(location) =>
@@ -157,8 +174,9 @@ export function LocationsPage() {
                         setLimit(pageSize);
                       }}
                     />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

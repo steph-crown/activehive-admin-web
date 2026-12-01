@@ -8,6 +8,7 @@ import {
 } from "../lib/challenge-api-mapper";
 import type {
   ChallengeApi,
+  ChallengeStatus,
   CreateChallengePayload,
   PlatformChallenge,
   UpdateChallengePayload,
@@ -56,6 +57,15 @@ export const challengesApi = {
       `${basePath}/${payload.id}`,
       body,
     );
+    return toPlatformChallenge(normalizeChallengeApi(updated));
+  },
+  updateChallengeStatus: async (
+    id: string,
+    status: ChallengeStatus,
+  ): Promise<PlatformChallenge> => {
+    const updated = await apiClient.patch<ChallengeApi>(`${basePath}/${id}`, {
+      status,
+    });
     return toPlatformChallenge(normalizeChallengeApi(updated));
   },
   deleteChallenge: async (id: string): Promise<void> => {

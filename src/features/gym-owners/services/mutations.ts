@@ -1,15 +1,19 @@
+import { usersQueryKeys } from "@/features/users/services/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   gymOwnersApi,
   type ApproveStepPayload,
   type UpdateGymOwnerPayload,
 } from "./api";
+import { gymsQueryKeys } from "@/features/gyms/services/queries";
 import { gymOwnersQueryKeys } from "./queries";
 
 const invalidateGymOwners = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({
     queryKey: gymOwnersQueryKeys.list(),
   });
+  queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
+  queryClient.invalidateQueries({ queryKey: gymsQueryKeys.all });
 };
 
 export const useApproveStepMutation = () => {

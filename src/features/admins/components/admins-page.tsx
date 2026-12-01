@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { QueryError } from "@/components/molecules/query-error";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useAuthStore } from "@/store/auth.store";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
@@ -32,7 +35,9 @@ export function AdminsPage() {
     admin: Admin;
     type: AdminActionType;
   } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const currentUserId = useAuthStore((state) => state.user?.id);
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
@@ -45,7 +50,12 @@ export function AdminsPage() {
     return params;
   }, [page, limit, searchQuery, statusFilter]);
 
-  const { data: response, isLoading, error } = useAdminsQuery(apiParams);
+  const {
+    data: response,
+    isLoading,
+    error,
+    refetch,
+  } = useAdminsQuery(apiParams);
 
   // dateFilter has no API support — applied client-side on current page.
   const filteredData = useMemo(() => {
@@ -96,23 +106,22 @@ export function AdminsPage() {
                   }}
                 />
 
-                {isLoading ? (
+                {isLoading && !response ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading admins. Check console for details.
-                  </div>
-                ) : response?.data ? (
+                ) : (
                   <>
                     <TableFilterBar
-                      searchValue={searchQuery}
+                      searchValue={searchInput}
                       onSearchChange={(value) => {
-                        setSearchQuery(value);
+                        setSearchInput(value);
                         setPage(1);
                       }}
                       searchPlaceholder="Search admins..."
                       dateValue={dateFilter}
-                      onDateChange={setDateFilter}
+                      onDateChange={(value) => {
+                        setDateFilter(value);
+                        setPage(1);
+                      }}
                       extraFilters={
                         <TableFilterSelect
                           value={statusFilter}
@@ -126,8 +135,16 @@ export function AdminsPage() {
                         />
                       }
                     />
+                    {error && !response ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load admins"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
                     <AdminsTable
                       data={filteredData}
+                      currentUserId={currentUserId}
                       onViewAdmin={(admin) => setViewAdmin(admin)}
                       onEditAdmin={(admin) => setEditAdmin(admin)}
                       onDeleteAdmin={(admin) =>
@@ -146,8 +163,9 @@ export function AdminsPage() {
                         setLimit(pageSize);
                       }}
                     />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

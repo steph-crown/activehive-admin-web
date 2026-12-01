@@ -1,5 +1,5 @@
 export type RecentActivity = {
-  id: number;
+  id: string;
   action: string;
   target: string;
   admin: string;

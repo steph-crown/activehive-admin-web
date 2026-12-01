@@ -24,12 +24,44 @@ type ChallengeRowActionsProps = {
   readonly challenge: PlatformChallenge;
   readonly onEdit: (challenge: PlatformChallenge) => void;
   readonly onDelete: (challenge: PlatformChallenge) => void;
+  readonly onChangeStatus: (
+    challenge: PlatformChallenge,
+    status: ChallengeStatus,
+  ) => void;
 };
+
+const ROW_ACTION_CLASS =
+  "focus:bg-accent focus:text-accent-foreground relative flex w-full cursor-default items-center rounded-sm px-2 py-1.5 text-left text-sm outline-hidden select-none";
+
+/** Status changes available from each status, independent of the schedule. */
+function statusActionsFor(
+  status: ChallengeStatus,
+): Array<{ status: ChallengeStatus; label: string }> {
+  switch (status) {
+    case "draft":
+      return [
+        { status: "active", label: "Publish" },
+        { status: "cancelled", label: "Cancel challenge" },
+      ];
+    case "active":
+      return [
+        { status: "completed", label: "Mark completed" },
+        { status: "cancelled", label: "Cancel challenge" },
+        { status: "archived", label: "Archive" },
+      ];
+    case "completed":
+    case "cancelled":
+      return [{ status: "archived", label: "Archive" }];
+    default:
+      return [];
+  }
+}
 
 function ChallengeRowActions({
   challenge,
   onEdit,
   onDelete,
+  onChangeStatus,
 }: ChallengeRowActionsProps) {
   const [open, setOpen] = useState(false);
   const showEdit = canEditChallenge(challenge.startDate);
@@ -46,7 +78,7 @@ function ChallengeRowActions({
           <IconDotsVertical className="size-4" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-40 p-1">
+      <PopoverContent align="end" className="w-48 p-1">
         <div className="flex flex-col gap-0.5">
           {showEdit && (
             <button
@@ -62,6 +94,19 @@ function ChallengeRowActions({
               Edit
             </button>
           )}
+          {statusActionsFor(challenge.status).map((action) => (
+            <button
+              key={action.status}
+              type="button"
+              className={cn(ROW_ACTION_CLASS)}
+              onClick={() => {
+                onChangeStatus(challenge, action.status);
+                setOpen(false);
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
           <button
             type="button"
             className={cn(
@@ -84,12 +129,16 @@ function ChallengeRowActions({
 type ChallengesColumnCallbacks = {
   readonly onEditChallenge: (challenge: PlatformChallenge) => void;
   readonly onDeleteChallenge: (challenge: PlatformChallenge) => void;
+  readonly onChangeStatus: (
+    challenge: PlatformChallenge,
+    status: ChallengeStatus,
+  ) => void;
 };
 
 const makeChallengesColumns = (
   callbacks: ChallengesColumnCallbacks,
 ): ColumnDef<PlatformChallenge>[] => {
-  const { onEditChallenge, onDeleteChallenge } = callbacks;
+  const { onEditChallenge, onDeleteChallenge, onChangeStatus } = callbacks;
 
   return [
     {
@@ -129,7 +178,9 @@ const makeChallengesColumns = (
       header: "Reward",
       cell: ({ row }) => (
         <span className="text-sm tabular-nums">
-          {row.original.rewardPoints.toLocaleString()} pts
+          {row.original.type === "streak"
+            ? "—"
+            : `${row.original.rewardPoints.toLocaleString()} pts`}
         </span>
       ),
     },
@@ -173,6 +224,7 @@ const makeChallengesColumns = (
           challenge={row.original}
           onEdit={onEditChallenge}
           onDelete={onDeleteChallenge}
+          onChangeStatus={onChangeStatus}
         />
       ),
     },
@@ -183,6 +235,10 @@ type ChallengesTableProps = {
   readonly data: PlatformChallenge[];
   readonly onEditChallenge: (challenge: PlatformChallenge) => void;
   readonly onDeleteChallenge: (challenge: PlatformChallenge) => void;
+  readonly onChangeStatus: (
+    challenge: PlatformChallenge,
+    status: ChallengeStatus,
+  ) => void;
   readonly pageIndex?: number;
   readonly pageCount?: number;
   readonly onPageChange?: (pageIndex: number, pageSize: number) => void;
@@ -192,6 +248,7 @@ export function ChallengesTable({
   data,
   onEditChallenge,
   onDeleteChallenge,
+  onChangeStatus,
   pageIndex,
   pageCount,
   onPageChange,
@@ -202,6 +259,7 @@ export function ChallengesTable({
       columns={makeChallengesColumns({
         onEditChallenge,
         onDeleteChallenge,
+        onChangeStatus,
       })}
       enableDrag={false}
       enableSelection={false}

@@ -3,7 +3,10 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
 } from "react-router-dom";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { GuestOnly, RequireAdmin } from "@/features/access/components/guards";
 import { Suspense, lazy } from "react";
 import "./App.css";
 import { BlockLoader } from "@/components/loader/block-loader";
@@ -32,43 +35,58 @@ const SubscriptionPlanDetail = lazy(
 );
 const Admins = lazy(() => import("@/app/dashboard/admins/page"));
 const Profile = lazy(() => import("@/app/profile/page"));
+const NotFound = lazy(() => import("@/app/not-found/page"));
+
+function AppRoutes() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary key={pathname}>
+      <Suspense fallback={<BlockLoader />}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route element={<GuestOnly />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+          </Route>
+
+          <Route element={<RequireAdmin />}>
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard/admins" element={<Admins />} />
+            <Route path="/dashboard/users" element={<Users />} />
+            <Route path="/dashboard/gym-owners" element={<GymOwners />} />
+            <Route path="/dashboard/gyms" element={<Gyms />} />
+            <Route path="/dashboard/gyms/:id" element={<GymDetail />} />
+            <Route path="/dashboard/locations" element={<Locations />} />
+            <Route path="/dashboard/staff" element={<Staff />} />
+            <Route path="/dashboard/members" element={<Members />} />
+            <Route path="/dashboard/trainers" element={<Trainers />} />
+            <Route
+              path="/dashboard/subscriptions/plans/:id"
+              element={<SubscriptionPlanDetail />}
+            />
+            <Route
+              path="/dashboard/subscriptions/plans"
+              element={<SubscriptionPlans />}
+            />
+            <Route path="/dashboard/subscriptions/:id" element={<SubscriptionDetail />} />
+            <Route path="/dashboard/subscriptions" element={<Subscriptions />} />
+            <Route path="/dashboard/challenges" element={<Challenges />} />
+            <Route path="/dashboard/badges" element={<Badges />} />
+            <Route path="/dashboard/leaderboards" element={<Leaderboards />} />
+          </Route>
+
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
 
 function App() {
   return (
     <Router>
-      <Suspense fallback={<BlockLoader />}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-
-          <Route path="/login" element={<Login />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/dashboard/admins" element={<Admins />} />
-          <Route path="/dashboard/users" element={<Users />} />
-          <Route path="/dashboard/gym-owners" element={<GymOwners />} />
-          <Route path="/dashboard/gyms" element={<Gyms />} />
-          <Route path="/dashboard/gyms/:id" element={<GymDetail />} />
-          <Route path="/dashboard/locations" element={<Locations />} />
-          <Route path="/dashboard/staff" element={<Staff />} />
-          <Route path="/dashboard/members" element={<Members />} />
-          <Route path="/dashboard/trainers" element={<Trainers />} />
-          <Route
-            path="/dashboard/subscriptions/plans/:id"
-            element={<SubscriptionPlanDetail />}
-          />
-          <Route
-            path="/dashboard/subscriptions/plans"
-            element={<SubscriptionPlans />}
-          />
-          <Route path="/dashboard/subscriptions/:id" element={<SubscriptionDetail />} />
-          <Route path="/dashboard/subscriptions" element={<Subscriptions />} />
-          <Route path="/dashboard/challenges" element={<Challenges />} />
-          <Route path="/dashboard/badges" element={<Badges />} />
-          <Route path="/dashboard/leaderboards" element={<Leaderboards />} />
-        </Routes>
-      </Suspense>
+      <AppRoutes />
     </Router>
   );
 }

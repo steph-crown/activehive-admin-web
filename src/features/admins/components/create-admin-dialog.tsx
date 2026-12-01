@@ -41,6 +41,7 @@ const createAdminSchema = yup.object({
   firstName: yup.string().required("First name is required"),
   lastName: yup.string().required("Last name is required"),
   phoneNumber: yupPhoneOptional(),
+  secretKey: yup.string().required("The admin creation key is required"),
 });
 
 type CreateAdminFormValues = yup.InferType<typeof createAdminSchema>;
@@ -83,6 +84,7 @@ export function CreateAdminDialog({
       firstName: "",
       lastName: "",
       phoneNumber: "",
+      secretKey: "",
     },
   });
 
@@ -94,6 +96,17 @@ export function CreateAdminDialog({
         lastName: viewAdmin.lastName,
         phoneNumber: viewAdmin.phoneNumber ?? "",
         password: "",
+        secretKey: "",
+      });
+    } else if (open) {
+      // Viewing an admin must not leave their details in the create form.
+      form.reset({
+        email: "",
+        password: "",
+        firstName: "",
+        lastName: "",
+        phoneNumber: "",
+        secretKey: "",
       });
     }
   }, [open, viewAdmin, form]);
@@ -107,6 +120,7 @@ export function CreateAdminDialog({
         firstName: data.firstName,
         lastName: data.lastName,
         ...(phoneNumber ? { phoneNumber } : {}),
+        secretKey: data.secretKey,
       });
       showSuccess("Success", "Admin created successfully");
       form.reset();
@@ -210,6 +224,21 @@ export function CreateAdminDialog({
                         placeholder="••••••••"
                         {...field}
                       />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {!viewAdmin && (
+              <FormField
+                control={form.control}
+                name="secretKey"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Admin creation key</FormLabel>
+                    <FormControl>
+                      <Input type="password" autoComplete="off" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

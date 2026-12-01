@@ -15,14 +15,14 @@ export type Location = {
   address: LocationAddress | null;
   phone: string | null;
   email: string | null;
-  images: unknown | null;
-  paymentAccount: unknown | null;
+  images: string[] | null;
+  paymentAccount: Record<string, unknown> | null;
   isHeadquarters: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
   gym: LocationGym | null;
-  staff: unknown[];
+  staff?: { id: string }[];
 };
 
 export type LocationDetailGymOwner = {
@@ -46,7 +46,7 @@ export type LocationDetail = {
   address: LocationAddress | null;
   phone: string | null;
   email: string | null;
-  images: unknown | null;
+  images: string[] | null;
   isHeadquarters: boolean;
   isActive: boolean;
   gym: LocationDetailGym | null;

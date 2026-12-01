@@ -26,3 +26,32 @@ export function yupPhoneRequired(message = "Phone number is required") {
       Boolean(value && isValidPhoneNumber(value)),
     );
 }
+
+/**
+ * Phone for edit forms: optional, and a value left unchanged from what is on
+ * record always passes (records may hold legacy formats). Provide the original
+ * through the form `context`: `useForm({ context: { originalPhone } })`.
+ */
+export function yupPhoneEditable() {
+  return yup
+    .string()
+    .default("")
+    .test("valid-phone", "Enter a valid phone number", function (value) {
+      const trimmed = value?.trim();
+      if (!trimmed) return true;
+      const original = (this.options.context as { originalPhone?: string } | undefined)
+        ?.originalPhone;
+      if (original && trimmed === original.trim()) return true;
+      return isValidPhoneNumber(trimmed);
+    });
+}
+
+/** Phone to send on update: omitted when empty or unchanged. */
+export function changedPhoneOrUndefined(
+  next: string | null | undefined,
+  original: string | null | undefined,
+): string | undefined {
+  const value = next?.trim();
+  if (!value || value === (original ?? "").trim()) return undefined;
+  return value;
+}

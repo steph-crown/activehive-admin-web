@@ -1,9 +1,16 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { gymsApi, useGymRegistrationStatusQuery } from "../services";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
+import {
+  gymsApi,
+  gymsQueryKeys,
+  useGymRegistrationStatusQuery,
+} from "../services";
+import { getFinalizableApprovalId } from "../lib/gym-list-display";
 
 type FinalizeMode = "approve" | "reject";
 
@@ -28,7 +35,8 @@ export function GymApplicationFinalizeDialog({
   const [reason, setReason] = useState("");
   const [finalizing, setFinalizing] = useState(false);
 
-  const { data, isLoading, error, refetch } = useGymRegistrationStatusQuery(
+  const queryClient = useQueryClient();
+  const { data, isLoading, error } = useGymRegistrationStatusQuery(
     gymId ?? undefined,
     Boolean(open && gymId),
   );
@@ -40,9 +48,7 @@ export function GymApplicationFinalizeDialog({
 
   const handleFinalize = async (status: FinalizeMode) => {
     if (!data) return;
-    const approvalId = (
-      data.registration.stepData?.["6"] as { approvalId?: string } | undefined
-    )?.approvalId;
+    const approvalId = getFinalizableApprovalId(data.registration);
     if (!approvalId) {
       showError("Error", "Missing approval ID for this application.");
       return;
@@ -67,22 +73,21 @@ export function GymApplicationFinalizeDialog({
         "Success",
         `Application ${status === "approve" ? "approved" : "rejected"} successfully`,
       );
-      await refetch();
+      void queryClient.invalidateQueries({ queryKey: gymsQueryKeys.all });
       onFinalized?.();
       resetAndClose();
     } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "Failed to finalize application.";
-      showError("Error", message);
+      showError(
+        "Error",
+        getApiErrorMessage(e, "Failed to finalize application."),
+      );
     } finally {
       setFinalizing(false);
     }
   };
 
   const canFinalize =
-    data &&
-    data.registration.status === "pending_approval" &&
-    (data.gym.approvalStatus === "pending" || data.gym.approvalStatus == null);
+    data != null && getFinalizableApprovalId(data.registration) !== null;
 
   return (
     <ConfirmDialog
@@ -101,7 +106,7 @@ export function GymApplicationFinalizeDialog({
       description={
         mode === "reject"
           ? "Please provide a reason for rejecting this application. This may be shared with the gym owner."
-          : "Optionally provide a note with this approval."
+          : "Approving activates the gym owner. A note is only saved with rejections."
       }
       confirmLabel={mode === "approve" ? "Approve" : "Reject application"}
       confirmVariant={mode === "approve" ? "default" : "destructive"}
@@ -153,7 +158,7 @@ export function GymApplicationFinalizeDialog({
             placeholder={
               mode === "reject"
                 ? "Explain why this application is being rejected…"
-                : "Optional note for this approval…"
+                : "Optional (not saved for approvals)…"
             }
             rows={4}
           />

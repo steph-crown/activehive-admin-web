@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -27,6 +27,8 @@ import {
 } from "@tabler/icons-react";
 import { type ColumnDef } from "@tanstack/react-table";
 
+import { QueryError } from "@/components/molecules/query-error";
+
 import { DataTable } from "@/components/data-table/data-table";
 import {
   mergeSectionMetricCssVars,
@@ -38,10 +40,11 @@ import { Card } from "@/components/ui/card";
 import { TabsContent } from "@/components/ui/tabs";
 import { cn, formatDate } from "@/lib/utils";
 import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
+import { useGymActivityQuery, useGymMembersQuery } from "../services";
+import type { GymActivityRow, GymMemberRow } from "../services/api";
 import type {
   Gym,
   GymLocation,
-  GymMembership,
   GymRegistrationStatusRegistration,
   GymSubscription,
   GymTrainer,
@@ -91,14 +94,21 @@ function isProbablyUrl(value: string): boolean {
   return /^https?:\/\//i.test(value.trim());
 }
 
+/** Returns an absolute http(s) URL, adding https:// to bare domains; null if unusable. */
+function toExternalUrl(value: string | null | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  if (isProbablyUrl(raw)) return raw;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return null;
+  return /^[^\s/]+\.[^\s/]+/.test(raw) ? `https://${raw}` : null;
+}
+
 function DocumentValue({
   label,
   value,
-  preferLink = false,
 }: {
   label: string;
   value: string | null | undefined;
-  preferLink?: boolean;
 }) {
   const raw = value?.trim();
   return (
@@ -108,7 +118,7 @@ function DocumentValue({
       </p>
       {!raw ? (
         <p className="text-sm text-foreground">—</p>
-      ) : preferLink || isProbablyUrl(raw) ? (
+      ) : isProbablyUrl(raw) ? (
         <a
           href={raw}
           target="_blank"
@@ -166,7 +176,6 @@ function RegistrationDocumentsSection({
           <DocumentValue
             label="Government-issued ID"
             value={documents.governmentId ?? undefined}
-            preferLink
           />
         </div>
       </Card>
@@ -185,7 +194,6 @@ function RegistrationDocumentsSection({
           <DocumentValue
             label="Address proof file"
             value={documents.addressProof ?? undefined}
-            preferLink
           />
         </div>
       </Card>
@@ -223,9 +231,9 @@ function RegistrationDocumentsSection({
               {rc.verified ? "Verified" : "Not verified"}
             </Badge>
           )}
-          {rc?.proofUrl?.trim() && (
+          {toExternalUrl(rc?.proofUrl) && (
             <a
-              href={rc.proofUrl.trim()}
+              href={toExternalUrl(rc?.proofUrl) ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="text-primary inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
@@ -346,100 +354,41 @@ function ApprovalDetailsCard({
   );
 }
 
-const METRIC_BASE_VARS = {
-  "--success-500": "#22c55e",
-  "--error-400": "#dc5959",
-  "--grey-500": "#959595",
-} as Record<string, string>;
+const TAB_PAGE_SIZE = 10;
 
-export type GymDetailTabPanelsProps = {
-  gym: Gym;
-  locations: GymLocation[];
-  proposedLocations?: ProposedLocation[];
-  subscription: GymSubscription | null;
-  planLabel: string;
-  registrationDocuments: RegistrationDocuments;
-  registrationStatus?: GymRegistrationStatusResponse | null;
-  memberships: GymMembership[];
-  trainers: GymTrainer[];
-  metrics: {
-    totalMembers: number;
-    activeMembers: number;
-    totalTrainers: number;
-    totalClasses: number;
-    checkInsToday: number;
-    monthlyRevenueDisplay: string;
-  };
-};
+function GymMembersTable({ gymId }: { gymId: string }) {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useGymMembersQuery(gymId, {
+    page,
+    limit: TAB_PAGE_SIZE,
+  });
 
-export function GymDetailTabPanels({
-  gym,
-  locations,
-  proposedLocations = [],
-  subscription,
-  planLabel,
-  registrationDocuments,
-  registrationStatus,
-  memberships,
-  trainers,
-  metrics,
-}: GymDetailTabPanelsProps) {
-  const aboutText = gym.description?.trim() || null;
-
-  const ownerName = gym.owner
-    ? `${gym.owner.firstName} ${gym.owner.lastName}`.trim()
-    : "—";
-  const ownerEmail = gym.owner?.email ?? gym.email ?? "—";
-  const ownerPhone =
-    gym.phoneNumber ??
-    (gym.owner?.phoneNumber ? String(gym.owner.phoneNumber) : null) ??
-    "—";
-  const ownerLocation = formatCityState(gym);
-  const createdLabel = formatDate(gym.createdAt);
-
-  const billingCycle = subscription?.isTrial
-    ? "Trial"
-    : subscription?.autoRenew
-      ? "Monthly"
-      : "One-time";
-  const nextBilling =
-    subscription?.nextPaymentDate != null
-      ? formatDate(subscription.nextPaymentDate)
-      : "—";
-
-  const monthlyPriceDisplay =
-    subscription?.monthlyPrice && String(subscription.monthlyPrice).trim()
-      ? formatMoneyDisplayAsNgn(subscription.monthlyPrice)
-      : "—";
-
-  const memberColumns = useMemo<ColumnDef<GymMembership>[]>(
+  const columns = useMemo<ColumnDef<GymMemberRow>[]>(
     () => [
       {
-        accessorKey: "member",
+        accessorKey: "name",
         header: "Name",
-        cell: ({ row }) => {
-          const m = row.original.member;
-          const name = m
-            ? `${m.firstName} ${m.lastName}`.trim() || "—"
-            : "—";
-          return <div className="font-medium">{name}</div>;
-        },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="font-medium">{row.original.name.trim() || "—"}</div>
+        ),
       },
       {
         accessorKey: "email",
         header: "Email",
+        enableSorting: false,
         cell: ({ row }) => (
           <div className="text-muted-foreground text-sm">
-            {row.original.member?.email ?? "—"}
+            {row.original.email}
           </div>
         ),
       },
       {
         accessorKey: "status",
         header: "Status",
+        enableSorting: false,
         cell: ({ row }) => {
-          const active =
-            row.original.status?.toLowerCase() === "active";
+          const active = row.original.status?.toLowerCase() === "active";
           return (
             <Badge
               variant="outline"
@@ -461,27 +410,184 @@ export function GymDetailTabPanels({
         },
       },
       {
-        accessorKey: "type",
-        header: "Type",
-        cell: ({ row }) => (
-          <span className="capitalize">{row.original.type || "—"}</span>
-        ),
+        accessorKey: "joinDate",
+        header: "Joined",
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.joinDate ? formatDate(row.original.joinDate) : "—",
       },
       {
-        accessorKey: "startDate",
-        header: "Start date",
+        accessorKey: "lastCheckIn",
+        header: "Last check-in",
+        enableSorting: false,
         cell: ({ row }) =>
-          row.original.startDate ? formatDate(row.original.startDate) : "—",
-      },
-      {
-        accessorKey: "endDate",
-        header: "End date",
-        cell: ({ row }) =>
-          row.original.endDate ? formatDate(row.original.endDate) : "—",
+          row.original.lastCheckIn ? formatDate(row.original.lastCheckIn) : "—",
       },
     ],
     [],
   );
+
+  if (error && !data) {
+    return (
+      <QueryError
+        error={error}
+        title="Could not load members"
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  return (
+    <DataTable
+      data={data?.data ?? []}
+      columns={columns}
+      isLoading={isLoading}
+      enableDrag={false}
+      enableSelection={false}
+      getRowId={(row) => row.id}
+      emptyMessage="No members to show."
+      pageIndex={page - 1}
+      pageCount={data?.pagination.totalPages}
+      onPageChange={(pageIndex) => setPage(pageIndex + 1)}
+    />
+  );
+}
+
+function GymActivityTable({ gymId }: { gymId: string }) {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useGymActivityQuery(gymId, {
+    page,
+    limit: TAB_PAGE_SIZE,
+  });
+
+  const columns = useMemo<ColumnDef<GymActivityRow>[]>(
+    () => [
+      {
+        accessorKey: "action",
+        header: "Action",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="font-medium">{row.original.action}</span>
+        ),
+      },
+      {
+        accessorKey: "target",
+        header: "Target",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground text-sm">
+            {row.original.target}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "actor",
+        header: "By",
+        enableSorting: false,
+      },
+      {
+        accessorKey: "when",
+        header: "When",
+        enableSorting: false,
+        cell: ({ row }) => formatDate(row.original.when),
+      },
+    ],
+    [],
+  );
+
+  if (error && !data) {
+    return (
+      <QueryError
+        error={error}
+        title="Could not load activity"
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  return (
+    <DataTable
+      data={data?.data ?? []}
+      columns={columns}
+      isLoading={isLoading}
+      enableDrag={false}
+      enableSelection={false}
+      getRowId={(row) => row.id}
+      emptyMessage="No activity recorded for this gym."
+      pageIndex={page - 1}
+      pageCount={data?.pagination.totalPages}
+      onPageChange={(pageIndex) => setPage(pageIndex + 1)}
+    />
+  );
+}
+
+const METRIC_BASE_VARS = {
+  "--success-500": "#22c55e",
+  "--error-400": "#dc5959",
+  "--grey-500": "#959595",
+} as Record<string, string>;
+
+export type GymDetailTabPanelsProps = {
+  gymId: string;
+  gym: Gym;
+  locations: GymLocation[];
+  proposedLocations?: ProposedLocation[];
+  subscription: GymSubscription | null;
+  planLabel: string;
+  registrationDocuments: RegistrationDocuments;
+  registrationStatus?: GymRegistrationStatusResponse | null;
+  trainers: GymTrainer[];
+  metrics: {
+    totalMembers: number;
+    activeMembers: number;
+    totalTrainers: number;
+    totalClasses: number | undefined;
+    checkInsToday: number | undefined;
+    totalRevenueDisplay: string;
+  };
+};
+
+export function GymDetailTabPanels({
+  gymId,
+  gym,
+  locations,
+  proposedLocations = [],
+  subscription,
+  planLabel,
+  registrationDocuments,
+  registrationStatus,
+  trainers,
+  metrics,
+}: GymDetailTabPanelsProps) {
+  const aboutText = gym.description?.trim() || null;
+
+  const ownerName = gym.owner
+    ? `${gym.owner.firstName} ${gym.owner.lastName}`.trim()
+    : "—";
+  const ownerEmail = gym.owner?.email ?? gym.email ?? "—";
+  const ownerPhone =
+    gym.phoneNumber ??
+    (gym.owner?.phoneNumber ? String(gym.owner.phoneNumber) : null) ??
+    "—";
+  const ownerLocation = formatCityState(gym);
+  const createdLabel = formatDate(gym.createdAt);
+
+  const billingCycle = !subscription
+    ? "—"
+    : subscription.isTrial
+      ? "Trial"
+      : subscription.autoRenew
+        ? "Auto-renewing"
+        : "Manual renewal";
+  const nextBilling =
+    subscription?.nextPaymentDate != null
+      ? formatDate(subscription.nextPaymentDate)
+      : "—";
+
+  const monthlyPriceDisplay =
+    subscription?.monthlyPrice && String(subscription.monthlyPrice).trim()
+      ? formatMoneyDisplayAsNgn(subscription.monthlyPrice)
+      : "—";
 
   const trainerColumns = useMemo<ColumnDef<GymTrainer>[]>(
     () => [
@@ -568,9 +674,9 @@ export function GymDetailTabPanels({
             )}
             {(gym.website || gym.socialLinks) && (
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                {gym.website?.trim() && (
+                {toExternalUrl(gym.website) && (
                   <a
-                    href={gym.website.trim()}
+                    href={toExternalUrl(gym.website) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
@@ -579,9 +685,9 @@ export function GymDetailTabPanels({
                     Website
                   </a>
                 )}
-                {gym.socialLinks?.instagram?.trim() && (
+                {toExternalUrl(gym.socialLinks?.instagram) && (
                   <a
-                    href={gym.socialLinks.instagram.trim()}
+                    href={toExternalUrl(gym.socialLinks?.instagram) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
@@ -590,9 +696,9 @@ export function GymDetailTabPanels({
                     Instagram
                   </a>
                 )}
-                {gym.socialLinks?.facebook?.trim() && (
+                {toExternalUrl(gym.socialLinks?.facebook) && (
                   <a
-                    href={gym.socialLinks.facebook.trim()}
+                    href={toExternalUrl(gym.socialLinks?.facebook) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
@@ -601,9 +707,9 @@ export function GymDetailTabPanels({
                     Facebook
                   </a>
                 )}
-                {gym.socialLinks?.twitterX?.trim() && (
+                {toExternalUrl(gym.socialLinks?.twitterX) && (
                   <a
-                    href={gym.socialLinks.twitterX.trim()}
+                    href={toExternalUrl(gym.socialLinks?.twitterX) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-primary inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
@@ -666,8 +772,8 @@ export function GymDetailTabPanels({
             />
             <LabelRow
               icon={<IconCurrencyDollar className="size-5" />}
-              label="Monthly revenue"
-              value={metrics.monthlyRevenueDisplay}
+              label="Total membership revenue"
+              value={metrics.totalRevenueDisplay}
             />
           </div>
         </Card>
@@ -687,9 +793,7 @@ export function GymDetailTabPanels({
             icon={<IconUserFilled className="size-6" />}
             iconBgVar="var(--purple-50)"
             iconColorVar="var(--purple-500)"
-            percentChange={0}
-            isPositive
-            comparisonText="vs last period"
+            comparisonText=""
             hoverShadowClass="hover:shadow-[0_14px_30px_-20px_rgba(126,82,255,0.26)]"
             style={mergeSectionMetricCssVars({
               ...METRIC_BASE_VARS,
@@ -711,9 +815,7 @@ export function GymDetailTabPanels({
             icon={<IconCircleCheckFilled className="size-6" />}
             iconBgVar="var(--success-50)"
             iconColorVar="var(--success-500)"
-            percentChange={0}
-            isPositive
-            comparisonText="vs last period"
+            comparisonText="Currently active"
             hoverShadowClass="hover:shadow-[0_14px_30px_-20px_rgba(34,197,94,0.22)]"
             style={mergeSectionMetricCssVars({
               ...METRIC_BASE_VARS,
@@ -722,22 +824,11 @@ export function GymDetailTabPanels({
             })}
           />
         </div>
-        <DataTable
-          data={memberships}
-          columns={memberColumns}
-          enableDrag={false}
-          enableSelection={false}
-          getRowId={(row) => row.id}
-          emptyMessage="No members to show."
-        />
+        <GymMembersTable gymId={gymId} />
       </TabsContent>
 
       <TabsContent value="activity" className="mt-4">
-        <Card className="rounded-md border-[#F4F4F4] bg-white p-6 shadow-none">
-          <p className="text-muted-foreground text-sm">
-            Activity log is not available yet.
-          </p>
-        </Card>
+        <GymActivityTable gymId={gymId} />
       </TabsContent>
 
       <TabsContent value="subscription" className="mt-4">

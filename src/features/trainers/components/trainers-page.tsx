@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { QueryError } from "@/components/molecules/query-error";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
@@ -36,7 +38,8 @@ export function TrainersPage() {
     trainer: Trainer;
     action: "delete" | "activate" | "deactivate";
   } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [onboardingFilter, setOnboardingFilter] = useState("all");
@@ -50,7 +53,12 @@ export function TrainersPage() {
     return params;
   }, [page, limit, searchQuery, statusFilter]);
 
-  const { data: response, isLoading, error } = useTrainersQuery(apiParams);
+  const {
+    data: response,
+    isLoading,
+    error,
+    refetch,
+  } = useTrainersQuery(apiParams);
 
   // dateFilter and onboardingFilter have no API support — applied client-side on current page.
   const filteredData = useMemo(() => {
@@ -106,23 +114,22 @@ export function TrainersPage() {
                   }}
                 />
 
-                {isLoading ? (
+                {isLoading && !response ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading trainers. Check console for details.
-                  </div>
-                ) : response?.data ? (
+                ) : (
                   <>
                     <TableFilterBar
-                      searchValue={searchQuery}
+                      searchValue={searchInput}
                       onSearchChange={(v) => {
-                        setSearchQuery(v);
+                        setSearchInput(v);
                         setPage(1);
                       }}
                       searchPlaceholder="Search trainers..."
                       dateValue={dateFilter}
-                      onDateChange={setDateFilter}
+                      onDateChange={(value) => {
+                        setDateFilter(value);
+                        setPage(1);
+                      }}
                       extraFilters={
                         <>
                           <TableFilterSelect
@@ -137,7 +144,10 @@ export function TrainersPage() {
                           />
                           <TableFilterSelect
                             value={onboardingFilter}
-                            onValueChange={setOnboardingFilter}
+                            onValueChange={(value) => {
+                              setOnboardingFilter(value);
+                              setPage(1);
+                            }}
                             placeholder="Onboarding"
                             options={ONBOARDING_OPTIONS}
                             aria-label="Filter by onboarding"
@@ -145,6 +155,13 @@ export function TrainersPage() {
                         </>
                       }
                     />
+                    {error && !response ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load trainers"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
                     <TrainersTable
                       data={filteredData}
                       onViewTrainer={(trainer) => setViewTrainer(trainer)}
@@ -165,8 +182,9 @@ export function TrainersPage() {
                         setLimit(pageSize);
                       }}
                     />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

@@ -20,7 +20,9 @@ import { cn, formatDate } from "@/lib/utils";
 import type { GymListRow } from "../lib/gym-list-display";
 
 function gymShowsApplicationActions(gym: GymListRow): boolean {
-  return gym.approvalStatus === "pending" || gym.approvalStatus == null;
+  return (
+    gym.approvalStatus === "pending" || gym.approvalStatus === "under_review"
+  );
 }
 
 type GymsTableCallbacks = {
@@ -74,7 +76,7 @@ function makeGymsColumns({
     },
     {
       id: "revenue",
-      accessorFn: (row) => row.revenue ?? row.displayRevenue,
+      accessorFn: (row) => Number(row.revenue ?? 0),
       header: "Revenue",
       cell: ({ row }) => (
         <div className="text-sm font-medium">{row.original.displayRevenue}</div>
@@ -108,9 +110,11 @@ function makeGymsColumns({
                 "border-emerald-200 bg-emerald-50 text-emerald-700",
               status === "rejected" &&
                 "border-destructive/30 bg-destructive/10 text-destructive",
+              status === "under_review" &&
+                "border-amber-200 bg-amber-50 text-amber-700",
             )}
           >
-            {status}
+            {status.replace("_", " ")}
           </Badge>
         );
       },
@@ -131,7 +135,7 @@ function makeGymsColumns({
     },
     {
       id: "memberCount",
-      accessorFn: (row) => row.displayMemberTotal,
+      accessorFn: (row) => row.displayMemberTotal ?? 0,
       header: () => (
         <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           Members
@@ -139,12 +143,12 @@ function makeGymsColumns({
       ),
       cell: ({ row }) => {
         const total = row.original.displayMemberTotal;
-        const active = row.original.displayMemberActive;
+        const active = row.original.displayMemberActive ?? 0;
         const showActiveLine = active > 0;
 
         return (
           <div className="flex flex-col items-start gap-0.5 text-left">
-            <span className="font-bold text-foreground">{total}</span>
+            <span className="font-bold text-foreground">{total ?? "—"}</span>
             {showActiveLine && (
               <span className="text-muted-foreground flex items-center gap-1 text-xs">
                 <CornerDownRight
@@ -239,6 +243,7 @@ type GymsTableProps = {
   onPageChange?: (pageIndex: number, pageSize: number) => void;
   sorting?: SortingState;
   onSortingChange?: (sorting: SortingState) => void;
+  isLoading?: boolean;
 };
 
 export function GymsTable({
@@ -252,6 +257,7 @@ export function GymsTable({
   onPageChange,
   sorting,
   onSortingChange,
+  isLoading,
 }: GymsTableProps) {
   return (
     <DataTable
@@ -270,6 +276,7 @@ export function GymsTable({
       onPageChange={onPageChange}
       sorting={sorting}
       onSortingChange={onSortingChange}
+      isLoading={isLoading}
     />
   );
 }

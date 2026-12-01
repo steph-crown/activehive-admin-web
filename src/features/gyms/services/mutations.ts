@@ -4,7 +4,7 @@ import { gymsQueryKeys } from "./queries";
 
 const invalidateGyms = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({
-    queryKey: gymsQueryKeys.list(),
+    queryKey: gymsQueryKeys.all,
   });
 };
 

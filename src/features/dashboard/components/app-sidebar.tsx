@@ -115,8 +115,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <NavMain
           items={data.navMain}
-          additionalMenuItems={<NavSubscriptionsGroup />}
           trailingItems={data.navTrailing}
+          additionalMenuItems={<NavSubscriptionsGroup />}
         />
       </SidebarContent>
       <SidebarFooter>

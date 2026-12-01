@@ -24,7 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { yupPhoneRequired } from "@/lib/phone";
+import { changedPhoneOrUndefined, yupPhoneEditable } from "@/lib/phone";
 import { useUpdateAdminMutation } from "../services";
 import type { Admin } from "../types";
 
@@ -35,7 +35,7 @@ const editAdminSchema = yup.object({
     .required("Email is required"),
   firstName: yup.string().required("First name is required"),
   lastName: yup.string().required("Last name is required"),
-  phoneNumber: yupPhoneRequired(),
+  phoneNumber: yupPhoneEditable(),
 });
 
 type EditAdminFormValues = yup.InferType<typeof editAdminSchema>;
@@ -55,8 +55,8 @@ export function EditAdminDialog({
   const { mutateAsync: updateAdmin, isPending } = useUpdateAdminMutation();
 
   const form = useForm<EditAdminFormValues>({
-    // Cast resolver to avoid overly strict generic mismatch between yup and react-hook-form
-    resolver: yupResolver(editAdminSchema) as any,
+    resolver: yupResolver(editAdminSchema),
+    context: { originalPhone: admin?.phoneNumber ?? "" },
     defaultValues: {
       email: "",
       firstName: "",
@@ -82,7 +82,15 @@ export function EditAdminDialog({
     try {
       await updateAdmin({
         id: admin.id,
-        payload: values,
+        payload: {
+          email: values.email,
+          firstName: values.firstName,
+          lastName: values.lastName,
+          phoneNumber: changedPhoneOrUndefined(
+            values.phoneNumber,
+            admin.phoneNumber,
+          ),
+        },
       });
       showSuccess("Success", "Admin updated successfully");
       onOpenChange(false);

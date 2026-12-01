@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { QueryError } from "@/components/molecules/query-error";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
   TableFilterBar,
@@ -20,12 +21,17 @@ import { ConfirmStaffActionDialog } from "./confirm-staff-action-dialog";
 
 const ROLE_OPTIONS = [
   { value: "all", label: "All roles" },
-  { value: "admin", label: "Admin" },
-  { value: "gym_owner", label: "Gym owner" },
-  { value: "member", label: "Member" },
-  { value: "trainer", label: "Trainer" },
   { value: "staff", label: "Staff" },
 ];
+
+const SEARCH_FIELDS = [
+  "email",
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "role",
+  "status",
+] as const;
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -46,12 +52,12 @@ export function StaffPage() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const { data, isLoading, error } = useStaffQuery();
+  const { data, isLoading, error, refetch } = useStaffQuery();
 
   const filteredData = useMemo(() => {
     if (!data) return [];
     return data.filter((row) => {
-      if (!rowMatchesSearch(row, searchQuery)) return false;
+      if (!rowMatchesSearch(row, searchQuery, SEARCH_FIELDS)) return false;
       if (!rowMatchesDateField(row.createdAt, dateFilter)) return false;
       if (roleFilter !== "all") {
         if (row.role?.toLowerCase() !== roleFilter) return false;
@@ -102,11 +108,8 @@ export function StaffPage() {
 
                 {isLoading ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading staff. Check console for details.
-                  </div>
-                ) : data ? (
+                
+                ) : (
                   <>
                     <TableFilterBar
                       searchValue={searchQuery}
@@ -133,7 +136,14 @@ export function StaffPage() {
                         </>
                       }
                     />
-                    <StaffTable
+                    {error && !data ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load staff"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
+                      <StaffTable
                       data={filteredData}
                       onViewStaff={(staff) => setViewStaff(staff)}
                       onEditStaff={(staff) => setEditStaff(staff)}
@@ -147,8 +157,9 @@ export function StaffPage() {
                         setAction({ staff, action: "deactivate" })
                       }
                     />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

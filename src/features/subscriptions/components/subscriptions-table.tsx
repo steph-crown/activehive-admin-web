@@ -1,5 +1,5 @@
  
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
 import { type ColumnDef } from "@tanstack/react-table";
@@ -24,12 +24,27 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/utils";
+import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
+import {
+  formatPlanAmount,
+  hasRealTrial,
+} from "../lib/subscription-display";
 import type { SubscriptionPlan } from "../types";
 import type { Subscription } from "../types";
 import { useRenewSubscriptionMutation } from "../services";
+import type { RenewSubscriptionResult } from "../services/api";
 
 function isExpiredSubscriptionStatus(status: string): boolean {
   return status?.trim().toLowerCase() === "expired";
@@ -47,9 +62,7 @@ function PlanCell({ plan, fallback }: { plan: SubscriptionPlan | null; fallback:
 
   if (!plan) return badge;
 
-  const price = Number(plan.price);
-  const priceStr = Number.isFinite(price) ? `₦${price.toLocaleString()}` : plan.price;
-  const period = plan.billingPeriod ?? "";
+  const priceStr = formatPlanAmount(plan.price, plan.billingPeriod);
   const limits = [
     plan.maxStaff != null ? `${plan.maxStaff} staff` : null,
     plan.maxLocations != null ? `${plan.maxLocations} location${plan.maxLocations === 1 ? "" : "s"}` : null,
@@ -65,7 +78,7 @@ function PlanCell({ plan, fallback }: { plan: SubscriptionPlan | null; fallback:
       >
         <p className="font-semibold text-sm">{plan.name}</p>
         <p className="text-muted-foreground">
-          {priceStr} / {period} · {plan.planType.replace("_", " ")}
+          {priceStr} · {plan.planType.replace("_", " ")}
         </p>
         {plan.description && (
           <p className="text-muted-foreground line-clamp-2">{plan.description}</p>
@@ -92,7 +105,7 @@ const baseColumns: ColumnDef<Subscription>[] = [
     header: "Gym",
     cell: ({ row }) => {
       const gym = row.original.gym;
-      if (!gym) return <span className="text-muted-foreground">N/A</span>;
+      if (!gym) return <span className="text-muted-foreground">—</span>;
       return <div className="font-medium">{gym.name}</div>;
     },
   },
@@ -101,7 +114,18 @@ const baseColumns: ColumnDef<Subscription>[] = [
     header: "Owner",
     cell: ({ row }) => {
       const owner = row.original.gymOwner;
-      if (!owner) return <span className="text-muted-foreground">N/A</span>;
+      if (!owner) {
+        const trainer = row.original.trainer;
+        if (trainer) {
+          return (
+            <div>
+              {trainer.firstName} {trainer.lastName}{" "}
+              <span className="text-muted-foreground text-xs">(trainer)</span>
+            </div>
+          );
+        }
+        return <span className="text-muted-foreground">—</span>;
+      }
       return (
         <div>
           {owner.firstName} {owner.lastName}
@@ -138,16 +162,17 @@ const baseColumns: ColumnDef<Subscription>[] = [
   },
   {
     accessorKey: "monthlyPrice",
-    header: "Monthly Price",
+    header: "Amount",
     cell: ({ row }) => {
-      const price = row.original.monthlyPrice;
-      if (price == null || price === "") {
-        return <span className="text-muted-foreground">—</span>;
-      }
-      const num = Number(price);
+      const sub = row.original;
+      const money = formatMoneyDisplayAsNgn(sub.monthlyPrice);
+      const period = sub.platformPlan?.billingPeriod;
       return (
         <div className="text-sm">
-          {Number.isFinite(num) ? `₦${num.toFixed(2)}` : price}
+          {money}
+          {money !== "—" && period ? (
+            <span className="text-muted-foreground"> / {period}</span>
+          ) : null}
         </div>
       );
     },
@@ -156,9 +181,11 @@ const baseColumns: ColumnDef<Subscription>[] = [
     accessorKey: "trialEndDate",
     header: "Trial Ends",
     cell: ({ row }) => {
-      const date = row.original.trialEndDate;
-      if (!date) return <span className="text-muted-foreground">N/A</span>;
-      return <div className="text-sm">{formatDate(date)}</div>;
+      const { trialStartDate, trialEndDate } = row.original;
+      if (!hasRealTrial(trialStartDate, trialEndDate)) {
+        return <span className="text-muted-foreground">—</span>;
+      }
+      return <div className="text-sm">{formatDate(trialEndDate as string)}</div>;
     },
   },
   {
@@ -166,7 +193,7 @@ const baseColumns: ColumnDef<Subscription>[] = [
     header: "Subscription Ends",
     cell: ({ row }) => {
       const date = row.original.subscriptionEndDate;
-      if (!date) return <span className="text-muted-foreground">N/A</span>;
+      if (!date) return <span className="text-muted-foreground">—</span>;
       return <div className="text-sm">{formatDate(date)}</div>;
     },
   },
@@ -209,6 +236,38 @@ export function SubscriptionsTable({
     variables: renewingVars,
   } = useRenewSubscriptionMutation();
   const { showSuccess, showError } = useToast();
+  const [renewTarget, setRenewTarget] = useState<Subscription | null>(null);
+  const [renewResult, setRenewResult] = useState<
+    RenewSubscriptionResult["data"] | null
+  >(null);
+
+  const confirmRenew = () => {
+    if (!renewTarget) return;
+    renew(
+      { subscriptionId: renewTarget.id },
+      {
+        onSuccess: (res) => {
+          setRenewTarget(null);
+          setRenewResult(res.data);
+        },
+        onError: (error) => {
+          showError(
+            "Renewal failed",
+            getApiErrorMessage(error, "Could not renew this subscription."),
+          );
+        },
+      },
+    );
+  };
+
+  const copyPaymentLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showSuccess("Copied", "Payment link copied to clipboard.");
+    } catch {
+      showError("Copy failed", "Copy the link manually from the field.");
+    }
+  };
 
   const columns = useMemo<ColumnDef<Subscription>[]>(
     () => [
@@ -243,19 +302,7 @@ export function SubscriptionsTable({
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       disabled={isPending}
-                      onSelect={() => {
-                        renew({ subscriptionId: subscription.id }, {
-                          onSuccess: () => {
-                            showSuccess(
-                              "Subscription renewed",
-                              "The subscription was renewed successfully.",
-                            );
-                          },
-                          onError: (error) => {
-                            showError("Renewal failed", getApiErrorMessage(error, "Could not renew this subscription."));
-                          },
-                        });
-                      }}
+                      onSelect={() => setRenewTarget(subscription)}
                     >
                       {isRenewingThis ? (
                         <Loader2
@@ -273,11 +320,12 @@ export function SubscriptionsTable({
         },
       },
     ],
-    [isPending, renewingVars, renew, showError, showSuccess],
+    [isPending, renewingVars],
   );
 
   return (
-    <DataTable
+    <>
+      <DataTable
       data={data}
       columns={columns}
       enableDrag={false}
@@ -287,5 +335,77 @@ export function SubscriptionsTable({
       pageCount={pageCount}
       onPageChange={onPageChange}
     />
+      <ConfirmDialog
+        open={renewTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !isPending) setRenewTarget(null);
+        }}
+        title="Renew subscription"
+        description="This starts a renewal and creates a pending subscription. It is not active until the gym owner pays through the payment link that is generated next."
+        confirmLabel="Start renewal"
+        isLoading={isPending}
+        onConfirm={confirmRenew}
+      />
+      <Dialog
+        open={renewResult !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenewResult(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>Renewal started, payment required</DialogTitle>
+            <DialogDescription>
+              The subscription is {renewResult?.status ?? "pending"} and becomes
+              active only after payment is completed.
+            </DialogDescription>
+          </DialogHeader>
+          {renewResult?.paymentUrl ? (
+            <div className="space-y-2 text-sm">
+              <p className="text-muted-foreground">Payment link</p>
+              <input
+                readOnly
+                value={renewResult.paymentUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                className="border-input w-full rounded-md border bg-transparent px-3 py-2 text-xs"
+              />
+              {renewResult.reference ? (
+                <p className="text-muted-foreground text-xs">
+                  Reference: {renewResult.reference}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-sm">No payment link was returned.</p>
+          )}
+          <DialogFooter>
+            {renewResult?.paymentUrl ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void copyPaymentLink(renewResult.paymentUrl!)}
+                >
+                  Copy link
+                </Button>
+                <Button asChild>
+                  <a
+                    href={renewResult.paymentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open payment page
+                  </a>
+                </Button>
+              </>
+            ) : (
+              <Button type="button" onClick={() => setRenewResult(null)}>
+                Close
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

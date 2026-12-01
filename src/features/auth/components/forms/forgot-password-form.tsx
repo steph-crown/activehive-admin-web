@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
+import { useForgotPasswordMutation } from "../../services/mutations";
 
 const forgotPasswordSchema = yup.object({
   email: yup
@@ -27,7 +29,8 @@ export function ForgotPasswordForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
+  const { mutateAsync: requestReset, isPending } = useForgotPasswordMutation();
 
   const form = useForm<ForgotPasswordFormValues>({
     resolver: yupResolver(forgotPasswordSchema),
@@ -36,13 +39,20 @@ export function ForgotPasswordForm({
     },
   });
 
-  const onSubmit = (data: ForgotPasswordFormValues) => {
-    void data
-    showSuccess(
-      "Success",
-      "If an account exists, we'll email instructions."
-    );
-    form.reset();
+  const onSubmit = async (data: ForgotPasswordFormValues) => {
+    try {
+      await requestReset({ email: data.email.trim() });
+      showSuccess(
+        "Check your email",
+        "If an account exists for that address, we sent a link to reset the password.",
+      );
+      form.reset();
+    } catch (error) {
+      showError(
+        "Request failed",
+        getApiErrorMessage(error, "Could not send the reset email. Please try again."),
+      );
+    }
   };
 
   return (
@@ -78,6 +88,7 @@ export function ForgotPasswordForm({
             type="submit"
             className="w-full hover:scale-105"
             size={"lg"}
+            loading={isPending}
           >
             Request reset
           </Button>

@@ -9,9 +9,10 @@ import {
 import { Card } from "@/components/ui/card";
 
 type GymsSummaryCardsProps = {
-  totalGyms: number;
-  activeGyms: number;
-  pendingApproval: number;
+  totalGyms?: number;
+  activeGyms?: number;
+  pendingApproval?: number;
+  /** Sum of members for the gyms on the current page only. */
   totalMembers: number;
 };
 
@@ -31,6 +32,10 @@ type CardSpec = {
   cssVars: CSSProperties;
 };
 
+function formatCount(n: number | undefined): string {
+  return n === undefined ? "—" : n.toLocaleString();
+}
+
 export function GymsSummaryCards({
   totalGyms,
   activeGyms,
@@ -40,7 +45,7 @@ export function GymsSummaryCards({
   const cards: CardSpec[] = [
     {
       title: "Total gyms",
-      value: String(totalGyms),
+      value: formatCount(totalGyms),
       icon: <IconHomeFilled className="size-6" />,
       iconBgVar: "var(--primary-50)",
       iconColorVar: "var(--primary-500)",
@@ -54,7 +59,7 @@ export function GymsSummaryCards({
     },
     {
       title: "Active gyms",
-      value: String(activeGyms),
+      value: formatCount(activeGyms),
       icon: <IconCircleCheckFilled className="size-6" />,
       iconBgVar: "var(--success-50)",
       iconColorVar: "var(--success-500)",
@@ -69,7 +74,7 @@ export function GymsSummaryCards({
     },
     {
       title: "Pending approval",
-      value: String(pendingApproval),
+      value: formatCount(pendingApproval),
       icon: <IconClockHour4 className="size-6" />,
       iconBgVar: "var(--amber-50)",
       iconColorVar: "var(--amber-600)",
@@ -83,7 +88,7 @@ export function GymsSummaryCards({
       } as CSSProperties,
     },
     {
-      title: "Total members",
+      title: "Members (this page)",
       value: totalMembers.toLocaleString(),
       icon: <IconUserFilled className="size-6" />,
       iconBgVar: "var(--purple-50)",

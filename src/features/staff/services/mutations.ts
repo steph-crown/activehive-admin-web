@@ -1,3 +1,4 @@
+import { usersQueryKeys } from "@/features/users/services/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffApi, type UpdateStaffPayload } from "./api";
@@ -7,6 +8,7 @@ const invalidateStaff = (queryClient: ReturnType<typeof useQueryClient>) => {
   queryClient.invalidateQueries({
     queryKey: staffQueryKeys.list(),
   });
+  queryClient.invalidateQueries({ queryKey: usersQueryKeys.all });
 };
 
 export const useUpdateStaffMutation = () => {

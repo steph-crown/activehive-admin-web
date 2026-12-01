@@ -1,6 +1,5 @@
 import { apiClient } from "@/lib/api-client";
 import type { ChartDataPoint, DashboardStats, RecentActivity } from "../types";
-import mockData from "./data.json";
 
 const basePath = "/api/admin/dashboard/recent-activities";
 const statsPath = "/api/admin/dashboard/stats";
@@ -21,15 +20,11 @@ export type ChartParams = {
 
 export const dashboardApi = {
   getRecentActivities: async (params: RecentActivitiesParams = {}): Promise<RecentActivity[]> => {
-    try {
-      const queryParams: Record<string, string> = {};
-      if (params.search) queryParams.search = params.search;
-      if (params.dateFrom) queryParams.dateFrom = params.dateFrom;
-      if (params.dateTo) queryParams.dateTo = params.dateTo;
-      return await apiClient.get<RecentActivity[]>(basePath, { params: queryParams });
-    } catch {
-      return mockData as RecentActivity[];
-    }
+    const queryParams: Record<string, string> = {};
+    if (params.search) queryParams.search = params.search;
+    if (params.dateFrom) queryParams.dateFrom = params.dateFrom;
+    if (params.dateTo) queryParams.dateTo = params.dateTo;
+    return await apiClient.get<RecentActivity[]>(basePath, { params: queryParams });
   },
   getStats: async (): Promise<DashboardStats> => {
     return await apiClient.get<DashboardStats>(statsPath);

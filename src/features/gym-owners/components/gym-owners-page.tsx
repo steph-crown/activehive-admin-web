@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { QueryError } from "@/components/molecules/query-error";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
   TableFilterBar,
@@ -20,6 +21,15 @@ import { ConfirmGymOwnerStatusDialog } from "./confirm-gym-owner-status-dialog";
 
 type GymOwnerActionType = "activate" | "deactivate";
 
+const SEARCH_FIELDS = [
+  "email",
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "role",
+  "status",
+] as const;
+
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
   { value: "active", label: "Active" },
@@ -38,12 +48,12 @@ export function GymOwnersPage() {
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const { data, isLoading, error } = useGymOwnersQuery();
+  const { data, isLoading, error, refetch } = useGymOwnersQuery();
 
   const filteredData = useMemo(() => {
     if (!data) return [];
     return data.filter((row) => {
-      if (!rowMatchesSearch(row, searchQuery)) return false;
+      if (!rowMatchesSearch(row, searchQuery, SEARCH_FIELDS)) return false;
       if (!rowMatchesDateField(row.createdAt, dateFilter)) return false;
       if (statusFilter !== "all") {
         if (row.status?.toLowerCase() !== statusFilter) return false;
@@ -64,7 +74,7 @@ export function GymOwnersPage() {
                 <div className="mb-4">
                   <h1 className="text-3xl font-bold">Gym Owners</h1>
                   <p className="text-muted-foreground mt-1 text-sm">
-                    Monitor gym owner registrations, status, and approvals.
+                    Monitor gym owner registrations and account status. Pending applications are reviewed from the owner's gym page.
                   </p>
                 </div>
 
@@ -91,11 +101,8 @@ export function GymOwnersPage() {
 
                 {isLoading ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading gym owners. Check console for details.
-                  </div>
-                ) : data ? (
+                
+                ) : (
                   <>
                     <TableFilterBar
                       searchValue={searchQuery}
@@ -113,7 +120,14 @@ export function GymOwnersPage() {
                         />
                       }
                     />
-                    <GymOwnersTable
+                    {error && !data ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load gym owners"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
+                      <GymOwnersTable
                       data={filteredData}
                       onViewOwner={(owner) => setViewOwner(owner)}
                       onEditOwner={(owner) => setEditOwner(owner)}
@@ -124,8 +138,9 @@ export function GymOwnersPage() {
                         setStatusAction({ owner, type: "deactivate" })
                       }
                     />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

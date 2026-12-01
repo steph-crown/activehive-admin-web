@@ -9,7 +9,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
-import { rowMatchesDateField, rowMatchesSearch } from "@/lib/table-filters";
+import { rowMatchesDateField } from "@/lib/table-filters";
+import { QueryError } from "@/components/molecules/query-error";
+import { matchesText } from "../lib/subscription-display";
 import { IconPlus } from "@tabler/icons-react";
 import { useAdminSubscriptionPlansQuery } from "../services";
 import type { SubscriptionPlan } from "../types";
@@ -51,6 +53,7 @@ export function SubscriptionPlansPage() {
     data: plans,
     isLoading: plansLoading,
     error: plansError,
+    refetch: refetchPlans,
   } = useAdminSubscriptionPlansQuery(audience);
 
   const billingOptions = useMemo(() => {
@@ -70,7 +73,16 @@ export function SubscriptionPlansPage() {
 
   const filteredPlans = useMemo(() => {
     return (plans ?? []).filter((row) => {
-      if (!rowMatchesSearch(row, searchQuery)) return false;
+      if (
+        !matchesText(searchQuery, [
+          row.name,
+          row.description,
+          row.planType.replace("_", " "),
+          row.billingPeriod,
+        ])
+      ) {
+        return false;
+      }
       const createdAt = (row as SubscriptionPlan & { createdAt?: string })
         .createdAt;
       if (!rowMatchesDateField(createdAt, dateFilter)) return false;
@@ -169,14 +181,15 @@ export function SubscriptionPlansPage() {
                   {plansLoading ? (
                     <TableCardSkeleton rows={7} columns={5} />
                   ) : plansError ? (
-                    <div className="text-destructive">
-                      Error loading subscription plans. Check console for
-                      details.
-                    </div>
+                    <QueryError
+                      error={plansError}
+                      title="Could not load subscription plans"
+                      onRetry={() => void refetchPlans()}
+                    />
                   ) : (
                     <SubscriptionPlansTable
                       data={filteredPlans}
-                      showPopularColumn={false}
+                      showPopularColumn
                       onEditPlan={(plan) => setEditPlan(plan)}
                       onDeletePlan={(plan) => setDeletePlan(plan)}
                       onToggleActive={(plan, action) =>

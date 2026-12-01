@@ -36,7 +36,10 @@ export function ViewTrainerDialog({
 }: ViewTrainerDialogProps) {
   if (!trainer) return null;
 
-  const gym = trainer.gym as TrainerGym | null | undefined;
+  const gym: TrainerGym | null =
+    trainer.gym ??
+    trainer.trainerGyms?.[0] ??
+    (trainer.gymId ? { id: trainer.gymId, name: "assigned gym" } : null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -112,7 +115,7 @@ export function ViewTrainerDialog({
                 )}
               </div>
             ) : (
-              <p className="text-muted-foreground">No gym assigned</p>
+              <p className="text-muted-foreground">No gym information available</p>
             )}
           </div>
 

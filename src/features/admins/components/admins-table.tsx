@@ -20,6 +20,7 @@ import { formatDate } from "@/lib/utils";
 import type { Admin } from "../types";
 
 type AdminsColumnCallbacks = {
+  currentUserId?: string;
   onViewAdmin?: (admin: Admin) => void;
   onEditAdmin?: (admin: Admin) => void;
   onDeleteAdmin?: (admin: Admin) => void;
@@ -31,6 +32,7 @@ function makeAdminsColumns(
   callbacks: AdminsColumnCallbacks,
 ): ColumnDef<Admin>[] {
   const {
+    currentUserId,
     onViewAdmin,
     onEditAdmin,
     onDeleteAdmin,
@@ -107,10 +109,12 @@ function makeAdminsColumns(
         const admin = row.original;
         const isActive = admin.status === "active";
         const isPending = admin.status === "pending";
+        const isSelf = admin.id === currentUserId;
         const hasStatusActions =
+          !isSelf &&
           !isPending &&
           ((isActive && onDeactivateAdmin) || (!isActive && onActivateAdmin));
-        const hasDelete = Boolean(onDeleteAdmin);
+        const hasDelete = Boolean(onDeleteAdmin) && !isSelf;
 
         return (
           <DropdownMenu>
@@ -146,7 +150,7 @@ function makeAdminsColumns(
                   Activate
                 </DropdownMenuItem>
               )}
-              {onDeleteAdmin && (
+              {onDeleteAdmin && !isSelf && (
                 <>
                   <DropdownMenuItem
                     variant="destructive"
@@ -165,6 +169,7 @@ function makeAdminsColumns(
 }
 
 type AdminsTableProps = {
+  currentUserId?: string;
   data: Admin[];
   onViewAdmin?: (admin: Admin) => void;
   onEditAdmin?: (admin: Admin) => void;
@@ -178,6 +183,7 @@ type AdminsTableProps = {
 
 export function AdminsTable({
   data,
+  currentUserId,
   onViewAdmin,
   onEditAdmin,
   onDeleteAdmin,
@@ -191,6 +197,7 @@ export function AdminsTable({
     <DataTable
       data={data}
       columns={makeAdminsColumns({
+        currentUserId,
         onViewAdmin,
         onEditAdmin,
         onDeleteAdmin,

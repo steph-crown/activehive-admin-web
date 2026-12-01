@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { formatPlanAmount } from "../lib/subscription-display";
 import { type ColumnDef } from "@tanstack/react-table";
 import { IconDotsVertical } from "@tabler/icons-react";
 
@@ -73,11 +74,9 @@ const makeSubscriptionPlansColumns = (
     accessorKey: "price",
     header: "Price",
     cell: ({ row }) => {
-      const price = row.original.price;
-      const num = Number(price);
       return (
         <span className="text-sm">
-          {Number.isFinite(num) ? `₦${num.toFixed(2)}` : price}
+          {formatPlanAmount(row.original.price, row.original.billingPeriod)}
         </span>
       );
     },

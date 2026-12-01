@@ -4,7 +4,6 @@ import type { BillingPeriod } from "../constants";
 import type { Subscription, SubscriptionDetail, SubscriptionPlan, SubscriptionRenewalHistory } from "../types";
 
 const subscriptionsBasePath = "/api/admin/subscriptions";
-const publicPlansPath = "/api/subscription-plans/active";
 const adminPlansBasePath = "/api/admin/subscription-plans";
 
 export type CreateSubscriptionPlanPayload = {
@@ -32,6 +31,26 @@ export type UpdateSubscriptionPlanPayload =
 export type RenewSubscriptionPayload = {
   planId?: string;
   promoCode?: string | null;
+};
+
+export type RenewSubscriptionResult = {
+  message: string;
+  data: {
+    id: string;
+    status: string;
+    subscriptionStartDate: string | null;
+    subscriptionEndDate: string | null;
+    nextPaymentDate: string | null;
+    autoRenew: boolean;
+    paymentUrl: string | null;
+    reference: string | null;
+    platformPlan: {
+      id: string;
+      name: string;
+      price: string;
+      billingPeriod: string;
+    } | null;
+  };
 };
 
 export type SubscriptionsListParams = {
@@ -72,21 +91,11 @@ export const subscriptionsApi = {
   renewSubscription: async (
     id: string,
     payload?: RenewSubscriptionPayload,
-  ): Promise<unknown> => {
-    return await apiClient.post<unknown>(
+  ): Promise<RenewSubscriptionResult> => {
+    return await apiClient.post<RenewSubscriptionResult>(
       `${subscriptionsBasePath}/${id}/renew`,
       payload ?? {},
     );
-  },
-  getActivePlans: async (
-    planType: "gym_owner" | "trainer",
-  ): Promise<SubscriptionPlan[]> => {
-    const res = await apiClient.get<
-      SubscriptionPlan[] | { data: SubscriptionPlan[] }
-    >(publicPlansPath, { params: { planType } });
-    return Array.isArray(res)
-      ? res
-      : ((res as { data: SubscriptionPlan[] }).data ?? []);
   },
   createSubscriptionPlan: async (
     payload: CreateSubscriptionPlanPayload,

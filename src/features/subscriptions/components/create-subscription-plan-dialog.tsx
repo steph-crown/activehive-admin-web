@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { Plus, X } from "lucide-react";
@@ -60,6 +60,16 @@ const createPlanSchema = yup.object({
   billingPeriod: yup.mixed<BillingPeriod>().oneOf(
     BILLING_PERIODS.map((p) => p.value) as BillingPeriod[],
   ),
+  isPopular: yup.boolean().required(),
+  sortOrder: yup
+    .number()
+    .nullable()
+    .transform((value, originalValue) =>
+      originalValue === "" || Number.isNaN(value) ? null : value,
+    )
+    .integer("Must be a whole number")
+    .min(0, "Must be 0 or more")
+    .optional(),
   hasTrial: yup.boolean().required(),
   trialDays: yup
     .number()
@@ -67,6 +77,7 @@ const createPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .when("hasTrial", {
       is: true,
       then: (s) =>
@@ -89,6 +100,7 @@ const createPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .min(0, "Must be 0 or more")
     .optional(),
   maxLocations: yup
@@ -97,6 +109,7 @@ const createPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .min(0, "Must be 0 or more")
     .optional(),
   maxClassesPerMonth: yup
@@ -105,6 +118,7 @@ const createPlanSchema = yup.object({
     .transform((value, originalValue) =>
       originalValue === "" || Number.isNaN(value) ? null : value,
     )
+    .integer("Must be a whole number")
     .min(0, "Must be 0 or more")
     .optional(),
 });
@@ -128,7 +142,7 @@ export function CreateSubscriptionPlanDialog({
   const { data: availableFlags = [] } = usePlanFeatureFlagsQuery();
 
   const form = useForm<CreatePlanFormValues>({
-    resolver: yupResolver(createPlanSchema) as any,
+    resolver: yupResolver(createPlanSchema) as unknown as Resolver<CreatePlanFormValues>,
     defaultValues: {
       name: "",
       description: "",
@@ -136,6 +150,8 @@ export function CreateSubscriptionPlanDialog({
       price: "" as unknown as number,
       billingPeriod: "monthly",
       hasTrial: true,
+      isPopular: false,
+      sortOrder: null,
       trialDays: null,
       features: [""],
       featureFlags: [],
@@ -158,6 +174,8 @@ export function CreateSubscriptionPlanDialog({
         price: "" as unknown as number,
         billingPeriod: "monthly",
         hasTrial: true,
+      isPopular: false,
+      sortOrder: null,
         trialDays: null,
         features: [""],
         featureFlags: [],
@@ -206,8 +224,8 @@ export function CreateSubscriptionPlanDialog({
         hasTrial: values.hasTrial,
         isActive: true,
         isDefault: false,
-        isPopular: false,
-        sortOrder: null,
+        isPopular: values.isPopular,
+        sortOrder: values.sortOrder ?? null,
       });
       showSuccess("Success", "Subscription plan created successfully");
       onOpenChange(false);
@@ -520,6 +538,44 @@ export function CreateSubscriptionPlanDialog({
                   )}
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="isPopular"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Popular</FormLabel>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="sortOrder"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Sort Order</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min="0"
+                        placeholder="1"
+                        {...field}
+                        value={field.value ?? ""}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
             </div>

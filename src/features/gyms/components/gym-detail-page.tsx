@@ -23,6 +23,8 @@ import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
+import { gymOwnersQueryKeys } from "@/features/gym-owners/services/queries";
+import { dashboardQueryKeys } from "@/features/dashboard/services/queries";
 import {
   gymsQueryKeys,
   useGymByIdQuery,
@@ -34,7 +36,10 @@ import {
   GYM_DETAIL_TAB_ITEMS,
   GymDetailTabPanels,
 } from "./gym-detail-tab-panels";
-import { formatGymRevenueFallbackForId } from "../lib/gym-list-display";
+import {
+  getFinalizableApprovalId,
+  planLabelFromSubscription,
+} from "../lib/gym-list-display";
 import type { Gym } from "../types";
 
 const METRIC_BASE_VARS = {
@@ -52,17 +57,8 @@ function formatCityState(gym: Gym): string {
   return [city, state].filter(Boolean).join(", ") || "—";
 }
 
-function planLabelFromSubscription(
-  subscription: { isTrial: boolean; status: string } | null,
-  fallback: string,
-): string {
-  if (!subscription) return fallback;
-  if (subscription.isTrial) return "Trial";
-  const s = subscription.status?.toLowerCase() ?? "";
-  if (s.includes("basic")) return "Basic";
-  if (s.includes("pro")) return "Pro";
-  if (s.includes("enterprise")) return "Enterprise";
-  return fallback;
+function statValue(n: number | undefined): string {
+  return n === undefined ? "—" : String(n);
 }
 
 function GymPageShell({ children }: { children: React.ReactNode }) {
@@ -100,16 +96,14 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
   const {
     data: registration,
     isLoading: registrationLoading,
+    error: registrationError,
+    refetch: refetchRegistration,
   } = useGymRegistrationStatusQuery(gymId);
 
   const invalidateGym = () => {
-    void queryClient.invalidateQueries({ queryKey: gymsQueryKeys.list() });
-    void queryClient.invalidateQueries({
-      queryKey: gymsQueryKeys.detail(gymId),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: gymsQueryKeys.registrationStatus(gymId),
-    });
+    void queryClient.invalidateQueries({ queryKey: gymsQueryKeys.all });
+    void queryClient.invalidateQueries({ queryKey: gymOwnersQueryKeys.all });
+    void queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
   };
 
   const stats = registration?.stats;
@@ -126,15 +120,20 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
     return 0;
   }, [data?.activeMemberCount, stats?.activeMemberships]);
 
-  const totalTrainers = typeof stats?.totalTrainers === "number" ? stats.totalTrainers : 0;
-  const totalClasses = stats?.totalClasses ?? 0;
-  const checkInsToday = stats?.checkInsToday ?? 0;
+  const trainerCount =
+    typeof stats?.totalTrainers === "number"
+      ? stats.totalTrainers
+      : data?.gym.trainers?.length;
+  const totalTrainers = trainerCount ?? 0;
+  const totalClasses = stats?.totalClasses;
+  const checkInsToday = stats?.checkInsToday;
 
   const gymKpiCards = useMemo(() => {
     if (!data) return [];
     return [
       {
         title: "Total members",
+        caption: "",
         value: String(totalMembers),
         icon: <IconUserFilled className="size-6" />,
         iconBgVar: "var(--purple-50)",
@@ -157,7 +156,8 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
       },
       {
         title: "Total trainers",
-        value: String(totalTrainers),
+        caption: "Linked to this gym",
+        value: statValue(trainerCount),
         icon: <IconBarbellFilled className="size-6" />,
         iconBgVar: "var(--primary-50)",
         iconColorVar: "var(--primary-500)",
@@ -172,7 +172,8 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
       },
       {
         title: "Total classes",
-        value: String(totalClasses),
+        caption: "Not tracked yet",
+        value: statValue(totalClasses),
         icon: <IconCalendar className="size-6" />,
         iconBgVar: "var(--sky-50)",
         iconColorVar: "var(--sky-500)",
@@ -187,7 +188,8 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
       },
       {
         title: "Check-ins today",
-        value: String(checkInsToday),
+        caption: "Member check-ins",
+        value: statValue(checkInsToday),
         icon: <IconCircleCheckFilled className="size-6" />,
         iconBgVar: "var(--success-50)",
         iconColorVar: "var(--success-500)",
@@ -201,7 +203,7 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
         bottomSlot: undefined,
       },
     ];
-  }, [data, totalMembers, activeMembers, totalTrainers, totalClasses, checkInsToday]);
+  }, [data, totalMembers, activeMembers, trainerCount, totalClasses, checkInsToday]);
 
   if (isLoading) {
     return (
@@ -232,25 +234,17 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
 
   const { gym, locations, proposedLocations, subscription } = data;
 
-  const displayPlan =
-    planLabelFromSubscription(subscription, "Basic") ||
-    gym.subscriptionPlanName ||
-    "Basic";
+  const displayPlan = planLabelFromSubscription(subscription);
 
-  const monthlyRevenueDisplay =
-    data.revenue && String(data.revenue).trim()
-      ? formatMoneyDisplayAsNgn(data.revenue)
-      : gym.revenue && String(gym.revenue).trim()
-        ? formatMoneyDisplayAsNgn(gym.revenue)
-        : formatGymRevenueFallbackForId(gym.id);
+  const totalRevenueDisplay = formatMoneyDisplayAsNgn(
+    data.revenue ?? gym.revenue,
+  );
 
   const subheading = `${formatCityState(gym)} · ${displayPlan}`;
 
   const canFinalize =
-    registration &&
-    registration.registration.status === "pending_approval" &&
-    (registration.gym.approvalStatus === "pending" ||
-      registration.gym.approvalStatus == null);
+    registration != null &&
+    getFinalizableApprovalId(registration.registration) !== null;
 
   const canToggleActive = gym.approvalStatus === "approved";
 
@@ -308,7 +302,8 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                           className={cn(
                             "shrink-0 border-transparent capitalize text-white",
                             (gym.approvalStatus == null ||
-                              gym.approvalStatus === "pending") &&
+                              gym.approvalStatus === "pending" ||
+                              gym.approvalStatus === "under_review") &&
                               "bg-amber-500 hover:bg-amber-500/90",
                             gym.approvalStatus === "approved" &&
                               "bg-emerald-600 hover:bg-emerald-600/90",
@@ -319,7 +314,7 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                           {gym.approvalStatus === "pending" ||
                           gym.approvalStatus == null
                             ? "Pending review"
-                            : gym.approvalStatus}
+                            : gym.approvalStatus.replace("_", " ")}
                         </Badge>
                         {gym.approvalStatus === "approved" && (
                           <Badge
@@ -344,6 +339,18 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                     {registrationLoading && (
                       <span className="text-muted-foreground text-xs">
                         Loading actions…
+                      </span>
+                    )}
+                    {registrationError && !registrationLoading && (
+                      <span className="text-destructive flex items-center gap-2 text-xs">
+                        Could not load application status.
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void refetchRegistration()}
+                        >
+                          Retry
+                        </Button>
                       </span>
                     )}
                     {canFinalize && (
@@ -392,9 +399,7 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                       icon={card.icon}
                       iconBgVar={card.iconBgVar}
                       iconColorVar={card.iconColorVar}
-                      percentChange={0}
-                      isPositive
-                      comparisonText="vs last period"
+                      comparisonText={card.caption}
                       hoverShadowClass={card.hoverShadowClass}
                       style={card.style}
                       bottomSlot={card.bottomSlot}
@@ -418,6 +423,7 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                     ))}
                   </TabsList>
                   <GymDetailTabPanels
+                    gymId={gymId}
                     gym={gym}
                     locations={locations}
                     proposedLocations={proposedLocations ?? []}
@@ -427,7 +433,6 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                       registration?.registration?.documents ?? null
                     }
                     registrationStatus={registration ?? null}
-                    memberships={data.memberships ?? []}
                     trainers={gym.trainers}
                     metrics={{
                       totalMembers,
@@ -435,7 +440,7 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                       totalTrainers,
                       totalClasses,
                       checkInsToday,
-                      monthlyRevenueDisplay,
+                      totalRevenueDisplay,
                     }}
                   />
                 </Tabs>

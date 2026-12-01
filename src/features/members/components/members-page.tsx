@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
+import { QueryError } from "@/components/molecules/query-error";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
   TableFilterBar,
@@ -15,6 +16,15 @@ import { useMembersQuery } from "../services";
 import type { Member } from "../types";
 import { MembersTable } from "./members-table";
 import { ViewMemberDialog } from "./view-member-dialog";
+
+const SEARCH_FIELDS = [
+  "email",
+  "firstName",
+  "lastName",
+  "phoneNumber",
+  "role",
+  "status",
+] as const;
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -36,12 +46,12 @@ export function MembersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [verifiedFilter, setVerifiedFilter] = useState("all");
 
-  const { data, isLoading, error } = useMembersQuery();
+  const { data, isLoading, error, refetch } = useMembersQuery();
 
   const filteredData = useMemo(() => {
     if (!data) return [];
     return data.filter((row) => {
-      if (!rowMatchesSearch(row, searchQuery)) return false;
+      if (!rowMatchesSearch(row, searchQuery, SEARCH_FIELDS)) return false;
       if (!rowMatchesDateField(row.createdAt, dateFilter)) return false;
       if (statusFilter !== "all") {
         if (row.status?.toLowerCase() !== statusFilter) return false;
@@ -78,11 +88,8 @@ export function MembersPage() {
 
                 {isLoading ? (
                   <TableCardSkeleton rows={8} columns={6} />
-                ) : error ? (
-                  <div className="text-destructive">
-                    Error loading members. Check console for details.
-                  </div>
-                ) : data ? (
+                
+                ) : (
                   <>
                     <TableFilterBar
                       searchValue={searchQuery}
@@ -109,12 +116,20 @@ export function MembersPage() {
                         </>
                       }
                     />
-                    <MembersTable
+                    {error && !data ? (
+                      <QueryError
+                        error={error}
+                        title="Could not load members"
+                        onRetry={() => void refetch()}
+                      />
+                    ) : (
+                      <MembersTable
                       data={filteredData}
                       onViewMember={(member) => setViewMember(member)}
                     />
+                    )}
                   </>
-                ) : null}
+                )}
               </div>
             </div>
           </div>
