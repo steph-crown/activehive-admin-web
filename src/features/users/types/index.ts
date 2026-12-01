@@ -47,7 +47,6 @@ export type UserLinkedGym = {
 export type User = {
   id: string;
   email: string;
-  password: string;
   phoneNumber: string | null;
   firstName: string;
   lastName: string;
@@ -56,11 +55,6 @@ export type User = {
   role: string;
   status: string;
   isEmailVerified: boolean;
-  emailVerificationToken: string | null;
-  passwordResetToken: string | null;
-  passwordResetExpires: string | null;
-  passwordSetupToken: string | null;
-  passwordSetupExpires: string | null;
   gymId: string | null;
   specialization: string | null;
   bio: string | null;

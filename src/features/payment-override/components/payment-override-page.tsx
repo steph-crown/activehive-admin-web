@@ -78,7 +78,10 @@ export function PaymentOverridePage() {
             : {}),
         },
       });
-      showSuccess("Payment updated", `Payment is now ${result.status}.`);
+      showSuccess(
+        "Payment updated",
+        `Payment is ${STATUS_LABELS[result.status]?.toLowerCase() ?? result.status}. Repeating a completion on an already completed payment changes nothing.`,
+      );
       setPending(null);
       setTyped("");
       form.reset({ paymentId: "", status: "completed", transactionId: "" });

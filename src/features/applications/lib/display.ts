@@ -25,7 +25,9 @@ export function getStepApproval(
 ): StepApproval | undefined {
   const s = app.stepApprovals;
   if (!s) return undefined;
-  if (step === "payment_accounts") return s.payment_accounts ?? s.paymentAccounts;
+  // The applicant's resubmission writes a pending `paymentAccounts` marker
+  // that outranks a stale `payment_accounts` "approved" from an earlier review.
+  if (step === "payment_accounts") return s.paymentAccounts ?? s.payment_accounts;
   return s[step];
 }
 

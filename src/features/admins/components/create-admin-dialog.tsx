@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { isAxiosError } from "axios";
 import * as yup from "yup";
 import { IconPlus } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
@@ -126,6 +127,13 @@ export function CreateAdminDialog({
       form.reset();
       setOpen(false);
     } catch (error) {
+      // A wrong key is a 403, not a session problem.
+      if (isAxiosError(error) && error.response?.status === 403) {
+        const message = "Invalid admin creation key";
+        form.setError("secretKey", { message });
+        showError("Error", message);
+        return;
+      }
       showError(
         "Error",
         getApiErrorMessage(error, "Failed to create admin. Please try again."),

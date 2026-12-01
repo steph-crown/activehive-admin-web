@@ -15,6 +15,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { DataTable } from "@/components/data-table/data-table";
 import { formatDate } from "@/lib/utils";
 import type { Admin } from "../types";
@@ -27,6 +32,24 @@ type AdminsColumnCallbacks = {
   onActivateAdmin?: (admin: Admin) => void;
   onDeactivateAdmin?: (admin: Admin) => void;
 };
+
+const PROTECTED_ADMIN_REASON =
+  "Admin accounts are protected: you cannot delete or deactivate another admin.";
+
+function ProtectedMenuItem({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <div>
+          <DropdownMenuItem disabled variant="destructive">
+            {label}
+          </DropdownMenuItem>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="left">{PROTECTED_ADMIN_REASON}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function makeAdminsColumns(
   callbacks: AdminsColumnCallbacks,
@@ -110,6 +133,8 @@ function makeAdminsColumns(
         const isActive = admin.status === "active";
         const isPending = admin.status === "pending";
         const isSelf = admin.id === currentUserId;
+        // Other admins cannot be deleted or deactivated (API returns 403);
+        // reactivating an inactive admin is still allowed.
         const hasStatusActions =
           !isSelf &&
           !isPending &&
@@ -128,7 +153,7 @@ function makeAdminsColumns(
                 <span className="sr-only">Open menu</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="w-44">
               {onViewAdmin && (
                 <DropdownMenuItem onClick={() => onViewAdmin(admin)}>
                   View Details
@@ -141,25 +166,14 @@ function makeAdminsColumns(
               )}
               {(hasStatusActions || hasDelete) && <DropdownMenuSeparator />}
               {hasStatusActions && isActive && onDeactivateAdmin && (
-                <DropdownMenuItem onClick={() => onDeactivateAdmin(admin)}>
-                  Deactivate
-                </DropdownMenuItem>
+                <ProtectedMenuItem label="Deactivate" />
               )}
               {hasStatusActions && !isActive && onActivateAdmin && (
                 <DropdownMenuItem onClick={() => onActivateAdmin(admin)}>
                   Activate
                 </DropdownMenuItem>
               )}
-              {onDeleteAdmin && !isSelf && (
-                <>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => onDeleteAdmin(admin)}
-                  >
-                    Delete
-                  </DropdownMenuItem>
-                </>
-              )}
+              {hasDelete && <ProtectedMenuItem label="Delete" />}
             </DropdownMenuContent>
           </DropdownMenu>
         );

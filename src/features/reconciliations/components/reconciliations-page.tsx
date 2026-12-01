@@ -87,7 +87,11 @@ export function ReconciliationsPage() {
     if (!running) return;
     try {
       const result = await runReconciliation(running.id);
-      showSuccess("Reconciliation finished", `${result.reconciliationReference} is ${result.status}.`);
+      if (result.status === "failed") {
+        showError("Reconciliation failed", `${result.reconciliationReference} could not be completed.`);
+      } else {
+        showSuccess("Reconciliation finished", `${result.reconciliationReference} is ${result.status}.`);
+      }
       setRunning(null);
     } catch (err) {
       showError("Error", getApiErrorMessage(err, "Could not run the reconciliation."));

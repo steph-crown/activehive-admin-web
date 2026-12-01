@@ -166,7 +166,7 @@ export function makeUsersColumns({
           <DropdownMenuItem onClick={() => onEditUser?.(row.original)}>
             Edit
           </DropdownMenuItem>
-          {onChangeRole && (
+          {onChangeRole && row.original.role !== "admin" && (
             <DropdownMenuItem onClick={() => onChangeRole(row.original)}>
               Change role
             </DropdownMenuItem>

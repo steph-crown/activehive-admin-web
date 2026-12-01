@@ -15,7 +15,6 @@ import { useUpdateUserRoleMutation } from "../services";
 import type { User } from "../types";
 
 const ROLE_CHOICES = [
-  { value: "admin", label: "Admin" },
   { value: "gym_owner", label: "Gym owner" },
   { value: "staff", label: "Staff" },
   { value: "trainer", label: "Trainer" },

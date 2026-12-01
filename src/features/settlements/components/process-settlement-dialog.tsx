@@ -36,10 +36,24 @@ export function ProcessSettlementDialog({
     if (!confirmed) return;
     try {
       const result = await mutateAsync(settlement.id);
-      showSuccess(
-        "Settlement submitted",
-        `${result.settlementReference} is now ${result.status}.`,
-      );
+      if (result.status === "failed") {
+        // The API answers 200 with a failed row, e.g. when the available
+        // balance no longer covers the payout.
+        showError(
+          "Settlement failed",
+          result.failureReason ?? `${result.settlementReference} could not be paid out.`,
+        );
+      } else if (result.status === "processing") {
+        showSuccess(
+          "Transfer in progress",
+          `${result.settlementReference} is still processing. The status updates when the gateway confirms the transfer.`,
+        );
+      } else {
+        showSuccess(
+          "Settlement submitted",
+          `${result.settlementReference} is now ${result.status}.`,
+        );
+      }
       onOpenChange(false);
     } catch (error) {
       showError("Error", getApiErrorMessage(error, "Could not process the settlement."));

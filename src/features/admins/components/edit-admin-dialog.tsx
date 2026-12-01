@@ -23,6 +23,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { useAuthStore } from "@/store/auth.store";
 import { useToast } from "@/hooks/use-toast";
 import { changedPhoneOrUndefined, yupPhoneEditable } from "@/lib/phone";
 import { useUpdateAdminMutation } from "../services";
@@ -52,6 +53,8 @@ export function EditAdminDialog({
   onOpenChange,
 }: EditAdminDialogProps) {
   const { showSuccess, showError } = useToast();
+  const currentUserId = useAuthStore((state) => state.user?.id);
+  const isSelf = admin?.id === currentUserId;
   const { mutateAsync: updateAdmin, isPending } = useUpdateAdminMutation();
 
   const form = useForm<EditAdminFormValues>({
@@ -83,7 +86,8 @@ export function EditAdminDialog({
       await updateAdmin({
         id: admin.id,
         payload: {
-          email: values.email,
+          // Another admin's email is protected by the API (403).
+          ...(isSelf ? { email: values.email } : {}),
           firstName: values.firstName,
           lastName: values.lastName,
           phoneNumber: changedPhoneOrUndefined(
@@ -150,8 +154,14 @@ export function EditAdminDialog({
                       type="email"
                       placeholder="admin@activehive.com"
                       {...field}
+                      disabled={!isSelf}
                     />
                   </FormControl>
+                  {!isSelf && (
+                    <p className="text-muted-foreground text-xs">
+                      You cannot change another admin&apos;s email or password.
+                    </p>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}

@@ -16,7 +16,7 @@ export type Location = {
   phone: string | null;
   email: string | null;
   images: string[] | null;
-  paymentAccount: Record<string, unknown> | null;
+  paymentAccount?: Record<string, unknown> | null;
   isHeadquarters: boolean;
   isActive: boolean;
   createdAt: string;
