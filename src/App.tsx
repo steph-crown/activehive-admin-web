@@ -29,10 +29,27 @@ const SubscriptionPlans = lazy(
 const Challenges = lazy(() => import("@/app/dashboard/challenges/page"));
 const Badges = lazy(() => import("@/app/dashboard/badges/page"));
 const Leaderboards = lazy(() => import("@/app/dashboard/leaderboards/page"));
+const SystemConfig = lazy(() => import("@/app/dashboard/system/config/page"));
+const AuditTrail = lazy(() => import("@/app/dashboard/system/audit-trail/page"));
+const NotificationTemplates = lazy(
+  () => import("@/app/dashboard/system/notification-templates/page"),
+);
+const Ledger = lazy(() => import("@/app/dashboard/system/ledger/page"));
+const ActivityFeed = lazy(() => import("@/app/dashboard/system/activity/page"));
+const RoleTemplates = lazy(() => import("@/app/dashboard/system/role-templates/page"));
 const SubscriptionDetail = lazy(() => import("@/app/dashboard/subscriptions/detail/page"));
 const SubscriptionPlanDetail = lazy(
   () => import("@/app/dashboard/subscriptions/plans/detail/page"),
 );
+const TrainerVerifications = lazy(
+  () => import("@/app/dashboard/trainer-verifications/page"),
+);
+const Specialties = lazy(() => import("@/app/dashboard/specialties/page"));
+const PaymentAccounts = lazy(() => import("@/app/dashboard/payment-accounts/page"));
+const Settlements = lazy(() => import("@/app/dashboard/settlements/page"));
+const Reconciliations = lazy(() => import("@/app/dashboard/reconciliations/page"));
+const PaymentOverride = lazy(() => import("@/app/dashboard/payment-override/page"));
+const Applications = lazy(() => import("@/app/dashboard/applications/page"));
 const Admins = lazy(() => import("@/app/dashboard/admins/page"));
 const Profile = lazy(() => import("@/app/profile/page"));
 const NotFound = lazy(() => import("@/app/not-found/page"));
@@ -74,6 +91,22 @@ function AppRoutes() {
             <Route path="/dashboard/challenges" element={<Challenges />} />
             <Route path="/dashboard/badges" element={<Badges />} />
             <Route path="/dashboard/leaderboards" element={<Leaderboards />} />
+            <Route path="/dashboard/system/config" element={<SystemConfig />} />
+            <Route path="/dashboard/system/audit-trail" element={<AuditTrail />} />
+            <Route
+              path="/dashboard/system/notification-templates"
+              element={<NotificationTemplates />}
+            />
+            <Route path="/dashboard/system/ledger" element={<Ledger />} />
+            <Route path="/dashboard/system/activity" element={<ActivityFeed />} />
+            <Route path="/dashboard/system/role-templates" element={<RoleTemplates />} />
+            <Route path="/dashboard/trainer-verifications" element={<TrainerVerifications />} />
+            <Route path="/dashboard/specialties" element={<Specialties />} />
+            <Route path="/dashboard/payment-accounts" element={<PaymentAccounts />} />
+            <Route path="/dashboard/settlements" element={<Settlements />} />
+            <Route path="/dashboard/reconciliations" element={<Reconciliations />} />
+            <Route path="/dashboard/payment-override" element={<PaymentOverride />} />
+            <Route path="/dashboard/applications" element={<Applications />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

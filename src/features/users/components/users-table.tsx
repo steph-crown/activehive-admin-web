@@ -26,12 +26,14 @@ export type UsersTableActions = {
   onViewUser?: (user: User) => void;
   onEditUser?: (user: User) => void;
   onDeleteUser?: (user: User) => void;
+  onChangeRole?: (user: User) => void;
 };
 
 export function makeUsersColumns({
   onViewUser,
   onEditUser,
   onDeleteUser,
+  onChangeRole,
 }: UsersTableActions): ColumnDef<User>[] {
   return [
   {
@@ -164,6 +166,11 @@ export function makeUsersColumns({
           <DropdownMenuItem onClick={() => onEditUser?.(row.original)}>
             Edit
           </DropdownMenuItem>
+          {onChangeRole && (
+            <DropdownMenuItem onClick={() => onChangeRole(row.original)}>
+              Change role
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -187,10 +194,11 @@ export function UsersTable({
   onViewUser,
   onEditUser,
   onDeleteUser,
+  onChangeRole,
 }: UsersTableProps) {
   const columns = useMemo(
-    () => makeUsersColumns({ onViewUser, onEditUser, onDeleteUser }),
-    [onViewUser, onEditUser, onDeleteUser],
+    () => makeUsersColumns({ onViewUser, onEditUser, onDeleteUser, onChangeRole }),
+    [onViewUser, onEditUser, onDeleteUser, onChangeRole],
   );
   return (
     <DataTable

@@ -28,6 +28,16 @@ export type CreateSubscriptionPlanPayload = {
 export type UpdateSubscriptionPlanPayload =
   Partial<CreateSubscriptionPlanPayload>;
 
+export type AddPromoCodePayload = {
+  code: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  validFrom: string;
+  validUntil: string;
+  maxUses?: number;
+  isActive?: boolean;
+};
+
 export type RenewSubscriptionPayload = {
   planId?: string;
   promoCode?: string | null;
@@ -135,6 +145,31 @@ export const subscriptionsApi = {
     return await apiClient.get<SubscriptionPlan[]>(adminPlansBasePath, {
       params: planType ? { planType } : undefined,
     });
+  },
+
+  addPromoCode: async (
+    planId: string,
+    payload: AddPromoCodePayload,
+  ): Promise<SubscriptionPlan> =>
+    apiClient.post<SubscriptionPlan>(
+      `${adminPlansBasePath}/plans/${planId}/promo-codes`,
+      payload,
+    ),
+  removePromoCode: async (
+    planId: string,
+    code: string,
+  ): Promise<SubscriptionPlan> =>
+    apiClient.delete<SubscriptionPlan>(
+      `${adminPlansBasePath}/plans/${planId}/promo-codes/${encodeURIComponent(code)}`,
+    ),
+  extendTrial: async (
+    subscriptionId: string,
+    additionalDays: number,
+  ): Promise<void> => {
+    await apiClient.post(
+      `${adminPlansBasePath}/subscriptions/${subscriptionId}/extend-trial`,
+      { additionalDays },
+    );
   },
 
   getSubscriptionById: async (id: string): Promise<SubscriptionDetail> =>

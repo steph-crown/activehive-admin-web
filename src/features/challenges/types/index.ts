@@ -91,3 +91,25 @@ export type ApiChallengeWriteBody = {
   metadata?: Record<string, unknown>;
   status?: ChallengeStatus;
 };
+
+export type ParticipantStatus =
+  | "joined"
+  | "in_progress"
+  | "completed"
+  | "withdrawn"
+  | "disqualified";
+
+export type ChallengeParticipant = {
+  id: string;
+  challengeId: string;
+  memberId: string;
+  status: ParticipantStatus;
+  joinedAt: string;
+  completedAt: string | null;
+  member?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  } | null;
+};

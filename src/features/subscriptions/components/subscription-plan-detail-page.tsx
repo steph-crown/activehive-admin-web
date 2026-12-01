@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatPlanAmount } from "../lib/subscription-display";
 import { EditSubscriptionPlanDialog } from "./edit-subscription-plan-dialog";
+import { PlanPromoCodesCard } from "./plan-promo-codes-card";
 
 import {
   Card,
@@ -206,6 +207,8 @@ export function SubscriptionPlanDetailPage() {
                     )}
                   </CardContent>
                 </Card>
+
+                <PlanPromoCodesCard plan={plan} />
 
                 {/* Later sections for analytics, usage, etc. can be added here */}
               </div>

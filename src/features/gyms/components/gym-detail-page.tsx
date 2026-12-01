@@ -31,6 +31,7 @@ import {
   useGymRegistrationStatusQuery,
 } from "../services";
 import { ConfirmGymStatusDialog } from "./confirm-gym-status-dialog";
+import { EditGymDialog } from "./edit-gym-dialog";
 import { GymApplicationFinalizeDialog } from "./gym-application-finalize-dialog";
 import {
   GYM_DETAIL_TAB_ITEMS,
@@ -88,6 +89,7 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
   const [statusAction, setStatusAction] = useState<
     "activate" | "deactivate" | null
   >(null);
+  const [editOpen, setEditOpen] = useState(false);
   const [finalize, setFinalize] = useState<{
     mode: "approve" | "reject";
   } | null>(null);
@@ -266,6 +268,8 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                   }}
                 />
 
+                <EditGymDialog gym={gym} open={editOpen} onOpenChange={setEditOpen} />
+
                 <GymApplicationFinalizeDialog
                   gymId={finalize ? gymId : null}
                   gymName={gym.name}
@@ -370,6 +374,13 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                         </Button>
                       </>
                     )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditOpen(true)}
+                    >
+                      Edit
+                    </Button>
                     {canToggleActive &&
                       (gym.isActive ? (
                         <Button

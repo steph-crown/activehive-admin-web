@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type {
   ChallengeStatus,
+  ParticipantStatus,
   CreateChallengePayload, UpdateChallengePayload,
 } from "../types";
 import { challengesApi } from "./api";
@@ -58,6 +59,33 @@ export const useUpdateChallengeStatusMutation = () => {
       challengesApi.updateChallengeStatus(id, status),
     onSuccess: () => {
       invalidateChallenges(queryClient);
+    },
+  });
+};
+
+export const useUpdateParticipantStatusMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      challengeId,
+      participantId,
+      status,
+      reason,
+    }: {
+      challengeId: string;
+      participantId: string;
+      status: ParticipantStatus;
+      reason?: string;
+    }) =>
+      challengesApi.updateParticipantStatus(
+        challengeId,
+        participantId,
+        status,
+        reason,
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: challengesQueryKeys.all });
     },
   });
 };

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -30,10 +29,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { BadgeCategory, CreateBadgePayload } from "../types";
+import { BADGE_TYPES, type BadgePayload, type BadgeType, type PlatformBadge } from "../types";
 
 const badgeSchema = yup.object({
-  name: yup.string().required("Name is required"),
+  name: yup.string().trim().required("Name is required"),
   slug: yup
     .string()
     .required("Slug is required")
@@ -41,17 +40,25 @@ const badgeSchema = yup.object({
       /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
       "Use lowercase letters, numbers, and hyphens only",
     ),
-  description: yup.string().nullable(),
-  category: yup
-    .mixed<BadgeCategory>()
-    .oneOf(["streak", "milestone", "social", "achievement"])
-    .required(),
+  type: yup.mixed<BadgeType>().oneOf([...BADGE_TYPES]).required(),
+  description: yup.string().default(""),
+  iconUrl: yup
+    .string()
+    .trim()
+    .default("")
+    .test("url", "Enter a valid URL", (v) => !v || /^https?:\/\/\S+$/.test(v)),
+  criteriaType: yup.string().trim().required("Criteria type is required"),
+  criteriaValue: yup
+    .number()
+    .typeError("Enter a number")
+    .required("Criteria value is required")
+    .min(1, "Must be at least 1"),
+  criteriaDescription: yup.string().default(""),
   points: yup
     .number()
     .typeError("Points must be a number")
     .required("Points is required")
     .min(0, "Points cannot be negative"),
-  criteria: yup.string().nullable(),
 });
 
 type FormValues = yup.InferType<typeof badgeSchema>;
@@ -59,16 +66,22 @@ type FormValues = yup.InferType<typeof badgeSchema>;
 const defaultValues: FormValues = {
   name: "",
   slug: "",
+  type: "milestone",
   description: "",
-  category: "milestone",
+  iconUrl: "",
+  criteriaType: "attendance",
+  criteriaValue: 10,
+  criteriaDescription: "",
   points: 0,
-  criteria: "",
 };
 
 type CreateBadgeDialogProps = {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly onCreate: (payload: CreateBadgePayload) => void;
+  /** When set, the dialog edits this badge instead of creating one. */
+  readonly badge?: PlatformBadge | null;
+  readonly isSubmitting?: boolean;
+  readonly onSubmit: (payload: BadgePayload) => void;
 };
 
 function slugifyName(name: string): string {
@@ -82,46 +95,65 @@ function slugifyName(name: string): string {
 export function CreateBadgeDialog({
   open,
   onOpenChange,
-  onCreate,
+  badge,
+  isSubmitting = false,
+  onSubmit,
 }: CreateBadgeDialogProps) {
+  const isEdit = badge != null;
   const form = useForm<FormValues>({
-    resolver: yupResolver(badgeSchema) as any,
+    resolver: yupResolver(badgeSchema),
     defaultValues,
   });
 
   useEffect(() => {
-    if (open) {
-      form.reset(defaultValues);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when dialog opens only
-  }, [open]);
+    if (!open) return;
+    form.reset(
+      badge
+        ? {
+            name: badge.name,
+            slug: badge.slug,
+            type: badge.type,
+            description: badge.description ?? "",
+            iconUrl: badge.iconUrl ?? "",
+            criteriaType: badge.criteria?.type ?? "attendance",
+            criteriaValue: badge.criteria?.value ?? 1,
+            criteriaDescription: badge.criteria?.description ?? "",
+            points: badge.points,
+          }
+        : defaultValues,
+    );
+  }, [open, badge, form]);
 
-  const onSubmit = (values: FormValues) => {
-    onCreate({
+  const submit = (values: FormValues) => {
+    onSubmit({
       name: values.name,
       slug: values.slug,
-      description: values.description?.trim() ? values.description : null,
-      category: values.category,
+      type: values.type,
+      description: values.description.trim() || undefined,
+      iconUrl: values.iconUrl.trim() || undefined,
+      criteria: {
+        type: values.criteriaType,
+        value: values.criteriaValue,
+        description: values.criteriaDescription.trim() || undefined,
+      },
       points: values.points,
-      criteria: values.criteria?.trim() ? values.criteria : null,
     });
-    onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl tracking-wide uppercase">
-            Create badge
+            {isEdit ? "Edit badge" : "Create badge"}
           </DialogTitle>
           <DialogDescription>
-            Define a platform badge members and gyms can earn.
+            Define a platform badge members can earn.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 items-start">
+          <form onSubmit={form.handleSubmit(submit)} className="space-y-4">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="name"
@@ -134,8 +166,7 @@ export function CreateBadgeDialog({
                         {...field}
                         onBlur={(e) => {
                           field.onBlur();
-                          const slug = form.getValues("slug");
-                          if (!slug.trim()) {
+                          if (!isEdit && !form.getValues("slug").trim()) {
                             form.setValue("slug", slugifyName(e.target.value), {
                               shouldValidate: true,
                             });
@@ -162,30 +193,24 @@ export function CreateBadgeDialog({
               />
               <FormField
                 control={form.control}
-                name="category"
+                name="type"
                 render={({ field }) => (
                   <FormItem className="min-w-0">
-                    <FormLabel>Category</FormLabel>
-                    <FormControl>
-                      <Select
-                        value={field.value}
-                        onValueChange={(v) =>
-                          field.onChange(v as BadgeCategory)
-                        }
-                      >
-                        <SelectTrigger className="h-10 w-full min-w-0">
+                    <FormLabel>Type</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="h-10 w-full min-w-0 capitalize">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="streak">Streak</SelectItem>
-                          <SelectItem value="milestone">Milestone</SelectItem>
-                          <SelectItem value="social">Social</SelectItem>
-                          <SelectItem value="achievement">
-                            Achievement
+                      </FormControl>
+                      <SelectContent>
+                        {BADGE_TYPES.map((t) => (
+                          <SelectItem key={t} value={t} className="capitalize">
+                            {t}
                           </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -197,18 +222,33 @@ export function CreateBadgeDialog({
                   <FormItem className="min-w-0">
                     <FormLabel>Points</FormLabel>
                     <FormControl>
-                      <Input
-                        type="number"
-                        min={0}
-                        step={1}
-                        {...field}
-                        value={field.value ?? ""}
-                        onChange={(e) =>
-                          field.onChange(
-                            e.target.value === "" ? "" : Number(e.target.value),
-                          )
-                        }
-                      />
+                      <Input type="number" min={0} step={1} {...field} value={field.value ?? ""} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="criteriaType"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Criteria type</FormLabel>
+                    <FormControl>
+                      <Input placeholder="attendance" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="criteriaValue"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Required value</FormLabel>
+                    <FormControl>
+                      <Input type="number" min={1} {...field} value={field.value ?? ""} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -222,11 +262,7 @@ export function CreateBadgeDialog({
                 <FormItem>
                   <FormLabel>Description</FormLabel>
                   <FormControl>
-                    <Textarea
-                      placeholder="What members do to earn this badge."
-                      {...field}
-                      value={field.value ?? ""}
-                    />
+                    <Textarea placeholder="What members do to earn this badge." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -234,30 +270,37 @@ export function CreateBadgeDialog({
             />
             <FormField
               control={form.control}
-              name="criteria"
+              name="criteriaDescription"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Criteria (internal)</FormLabel>
+                  <FormLabel>Criteria note (optional)</FormLabel>
                   <FormControl>
-                    <Textarea
-                      placeholder="Rules used for automation or review."
-                      {...field}
-                      value={field.value ?? ""}
-                    />
+                    <Input placeholder="Attend 10 classes" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="iconUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Icon URL (optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="https://..." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Create badge</Button>
+              <Button type="submit" loading={isSubmitting}>
+                {isEdit ? "Save changes" : "Create badge"}
+              </Button>
             </DialogFooter>
           </form>
         </Form>

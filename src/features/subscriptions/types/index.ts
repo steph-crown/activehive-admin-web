@@ -58,8 +58,20 @@ export type Subscription = {
   platformPlan: SubscriptionPlan | null;
 };
 
+export type PlanPromoCode = {
+  code: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  validFrom: string;
+  validUntil: string;
+  maxUses?: number | null;
+  currentUses?: number | null;
+  isActive: boolean;
+};
+
 export type SubscriptionPlan = {
   id: string;
+  promoCodes?: PlanPromoCode[] | null;
   name: string;
   description: string | null;
   planType: "gym_owner" | "trainer";

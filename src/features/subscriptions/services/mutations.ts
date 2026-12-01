@@ -5,6 +5,7 @@ import {
   type CreateSubscriptionPlanPayload,
   type UpdateSubscriptionPlanPayload,
   type RenewSubscriptionPayload,
+  type AddPromoCodePayload,
 } from "./api";
 import {
   adminSubscriptionPlansQueryKeys,
@@ -141,3 +142,53 @@ export const useRenewSubscriptionMutation = () => {
   });
 };
 
+
+export const useAddPromoCodeMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      planId,
+      payload,
+    }: {
+      planId: string;
+      payload: AddPromoCodePayload;
+    }) => subscriptionsApi.addPromoCode(planId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [...subscriptionPlansQueryKeys.all, "detail"],
+      });
+    },
+  });
+};
+
+export const useRemovePromoCodeMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ planId, code }: { planId: string; code: string }) =>
+      subscriptionsApi.removePromoCode(planId, code),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: [...subscriptionPlansQueryKeys.all, "detail"],
+      });
+    },
+  });
+};
+
+export const useExtendTrialMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      subscriptionId,
+      additionalDays,
+    }: {
+      subscriptionId: string;
+      additionalDays: number;
+    }) => subscriptionsApi.extendTrial(subscriptionId, additionalDays),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: subscriptionsQueryKeys.all });
+    },
+  });
+};

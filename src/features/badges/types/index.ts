@@ -1,29 +1,42 @@
-export type BadgeCategory =
-  | "streak"
-  | "milestone"
-  | "social"
-  | "achievement";
+export const BADGE_TYPES = [
+  "achievement",
+  "milestone",
+  "challenge",
+  "attendance",
+  "fitness",
+  "custom",
+] as const;
 
-export type BadgeStatus = "active" | "inactive";
+export type BadgeType = (typeof BADGE_TYPES)[number];
+
+export type BadgeStatus = "active" | "inactive" | "archived";
+
+export type BadgeCriteria = {
+  type: string;
+  value: number;
+  description?: string | null;
+};
 
 export type PlatformBadge = {
   id: string;
   name: string;
   slug: string;
+  type: BadgeType;
   description: string | null;
-  /** Internal automation / review notes (optional). */
-  criteria?: string | null;
-  category: BadgeCategory;
+  iconUrl: string | null;
+  criteria: BadgeCriteria | null;
   points: number;
   status: BadgeStatus;
+  awardCount: number;
   createdAt: string;
 };
 
-export type CreateBadgePayload = {
+export type BadgePayload = {
   name: string;
   slug: string;
-  description: string | null;
-  category: BadgeCategory;
+  type: BadgeType;
+  description?: string;
+  iconUrl?: string;
+  criteria: { type: string; value: number; description?: string };
   points: number;
-  criteria: string | null;
 };

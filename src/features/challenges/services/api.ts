@@ -8,6 +8,8 @@ import {
 } from "../lib/challenge-api-mapper";
 import type {
   ChallengeApi,
+  ChallengeParticipant,
+  ParticipantStatus,
   ChallengeStatus,
   CreateChallengePayload,
   PlatformChallenge,
@@ -26,7 +28,31 @@ export type ChallengesListParams = {
   search?: string;
 };
 
+export type ParticipantsListParams = {
+  page?: number;
+  limit?: number;
+  status?: string;
+};
+
 export const challengesApi = {
+  getParticipants: async (
+    challengeId: string,
+    params: ParticipantsListParams = {},
+  ): Promise<PaginatedResponse<ChallengeParticipant>> =>
+    apiClient.get<PaginatedResponse<ChallengeParticipant>>(
+      `${basePath}/${challengeId}/participants`,
+      { params },
+    ),
+  updateParticipantStatus: async (
+    challengeId: string,
+    participantId: string,
+    status: ParticipantStatus,
+    reason?: string,
+  ): Promise<ChallengeParticipant> =>
+    apiClient.patch<ChallengeParticipant>(
+      `${basePath}/${challengeId}/participants/${participantId}/status`,
+      reason ? { status, reason } : { status },
+    ),
   getChallenges: async (
     params: ChallengesListParams = {},
   ): Promise<PaginatedResponse<PlatformChallenge>> => {

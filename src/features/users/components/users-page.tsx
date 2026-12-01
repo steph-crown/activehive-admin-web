@@ -21,6 +21,7 @@ import { ConfirmStaffActionDialog } from "@/features/staff/components/confirm-st
 import { EditTrainerDialog } from "@/features/trainers/components/edit-trainer-dialog";
 import { ConfirmTrainerActionDialog } from "@/features/trainers/components/confirm-trainer-action-dialog";
 import { roleDisplayMap, type UserRole } from "../types/role";
+import { ChangeUserRoleDialog } from "./change-user-role-dialog";
 import { ViewUserDialog } from "./view-user-dialog";
 import { useUsersQuery } from "../services";
 import type { User } from "../types";
@@ -56,6 +57,7 @@ export function UsersPage() {
   const [viewUser, setViewUser] = useState<User | null>(null);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteUser, setDeleteUser] = useState<User | null>(null);
+  const [roleUser, setRoleUser] = useState<User | null>(null);
 
   const handleDeleteUser = (user: User) => {
     if (["admin", "trainer", "staff"].includes(user.role)) {
@@ -114,6 +116,11 @@ export function UsersPage() {
                   user={viewUser}
                   open={viewUser != null}
                   onOpenChange={(open) => !open && setViewUser(null)}
+                />
+                <ChangeUserRoleDialog
+                  user={roleUser}
+                  open={roleUser != null}
+                  onOpenChange={(open) => !open && setRoleUser(null)}
                 />
                 <EditAdminDialog
                   admin={editUser?.role === "admin" ? editUser : null}
@@ -205,6 +212,7 @@ export function UsersPage() {
                           setEditUser(user);
                         }}
                         onDeleteUser={handleDeleteUser}
+                        onChangeRole={setRoleUser}
                       />
                     )}
                   </>

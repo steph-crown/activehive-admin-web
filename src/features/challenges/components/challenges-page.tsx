@@ -30,6 +30,7 @@ import {
   useUpdateChallengeMutation,
 } from "../services";
 import type { ChallengesListParams } from "../services/api";
+import { ChallengeParticipantsDialog } from "./challenge-participants-dialog";
 import { ChallengesTable } from "./challenges-table";
 import { ConfirmDeleteChallengeDialog } from "./confirm-delete-challenge-dialog";
 import { CreateChallengeDialog } from "./create-challenge-dialog";
@@ -67,6 +68,8 @@ export function ChallengesPage() {
     challenge: PlatformChallenge;
     status: ChallengeStatus;
   } | null>(null);
+  const [participantsChallenge, setParticipantsChallenge] =
+    useState<PlatformChallenge | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
@@ -222,6 +225,13 @@ export function ChallengesPage() {
                   isLoading={deleteMutation.isPending}
                   onConfirm={handleDeleteConfirm}
                 />
+                <ChallengeParticipantsDialog
+                  challenge={participantsChallenge}
+                  open={participantsChallenge != null}
+                  onOpenChange={(open) => {
+                    if (!open) setParticipantsChallenge(null);
+                  }}
+                />
                 <ConfirmDialog
                   open={statusChange != null}
                   onOpenChange={(open) => {
@@ -293,6 +303,7 @@ export function ChallengesPage() {
                       data={challenges}
                       onEditChallenge={(c) => setEditChallenge(c)}
                       onDeleteChallenge={(c) => setDeleteChallenge(c)}
+                      onViewParticipants={(c) => setParticipantsChallenge(c)}
                       onChangeStatus={(challenge, status) =>
                         setStatusChange({ challenge, status })
                       }

@@ -102,6 +102,13 @@ function GymOwnerActions({
             </Link>
           </DropdownMenuItem>
         )}
+        {isPendingStatus && (
+          <DropdownMenuItem asChild>
+            <Link to={`/dashboard/applications?userId=${owner.id}`}>
+              Step-by-step review
+            </Link>
+          </DropdownMenuItem>
+        )}
         {hasStatusAction && <DropdownMenuSeparator />}
         {!isPendingStatus && isActive && onDeactivateOwner && (
           <DropdownMenuItem onClick={() => onDeactivateOwner(owner)}>

@@ -1,10 +1,17 @@
 import {
   IconBadges,
   IconBuildingStore,
+  IconCertificate,
+  IconChecklist,
+  IconClipboardCheck,
+  IconCreditCard,
   IconDashboard,
   IconMapPin,
+  IconPencilDollar,
   IconPodium,
+  IconReceipt,
   IconShield,
+  IconTags,
   IconTrophy,
   IconUserCheck,
   IconUserStar,
@@ -23,6 +30,7 @@ import {
 } from "@/components/ui/sidebar";
 import { NavMain } from "./nav-main";
 import { NavSubscriptionsGroup } from "./nav-subscriptions-group";
+import { NavSystemGroup } from "./nav-system-group";
 import { NavUser } from "./nav-user";
 
 const data = {
@@ -90,6 +98,41 @@ const data = {
       url: "/dashboard/leaderboards",
       icon: IconPodium,
     },
+    {
+      title: "Applications",
+      url: "/dashboard/applications",
+      icon: IconClipboardCheck,
+    },
+    {
+      title: "Trainer Verification",
+      url: "/dashboard/trainer-verifications",
+      icon: IconCertificate,
+    },
+    {
+      title: "Trainer Specialties",
+      url: "/dashboard/specialties",
+      icon: IconTags,
+    },
+    {
+      title: "Payment Accounts",
+      url: "/dashboard/payment-accounts",
+      icon: IconCreditCard,
+    },
+    {
+      title: "Settlements",
+      url: "/dashboard/settlements",
+      icon: IconReceipt,
+    },
+    {
+      title: "Reconciliations",
+      url: "/dashboard/reconciliations",
+      icon: IconChecklist,
+    },
+    {
+      title: "Payment Override",
+      url: "/dashboard/payment-override",
+      icon: IconPencilDollar,
+    },
   ],
 };
 
@@ -118,6 +161,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           trailingItems={data.navTrailing}
           additionalMenuItems={<NavSubscriptionsGroup />}
         />
+        <NavSystemGroup />
       </SidebarContent>
       <SidebarFooter>
         <NavUser />

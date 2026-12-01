@@ -28,6 +28,7 @@ type ChallengeRowActionsProps = {
     challenge: PlatformChallenge,
     status: ChallengeStatus,
   ) => void;
+  readonly onViewParticipants?: (challenge: PlatformChallenge) => void;
 };
 
 const ROW_ACTION_CLASS =
@@ -62,6 +63,7 @@ function ChallengeRowActions({
   onEdit,
   onDelete,
   onChangeStatus,
+  onViewParticipants,
 }: ChallengeRowActionsProps) {
   const [open, setOpen] = useState(false);
   const showEdit = canEditChallenge(challenge.startDate);
@@ -80,6 +82,18 @@ function ChallengeRowActions({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-48 p-1">
         <div className="flex flex-col gap-0.5">
+          {onViewParticipants && (
+            <button
+              type="button"
+              className={cn(ROW_ACTION_CLASS)}
+              onClick={() => {
+                onViewParticipants(challenge);
+                setOpen(false);
+              }}
+            >
+              Participants
+            </button>
+          )}
           {showEdit && (
             <button
               type="button"
@@ -133,12 +147,14 @@ type ChallengesColumnCallbacks = {
     challenge: PlatformChallenge,
     status: ChallengeStatus,
   ) => void;
+  readonly onViewParticipants?: (challenge: PlatformChallenge) => void;
 };
 
 const makeChallengesColumns = (
   callbacks: ChallengesColumnCallbacks,
 ): ColumnDef<PlatformChallenge>[] => {
-  const { onEditChallenge, onDeleteChallenge, onChangeStatus } = callbacks;
+  const { onEditChallenge, onDeleteChallenge, onChangeStatus, onViewParticipants } =
+    callbacks;
 
   return [
     {
@@ -225,6 +241,7 @@ const makeChallengesColumns = (
           onEdit={onEditChallenge}
           onDelete={onDeleteChallenge}
           onChangeStatus={onChangeStatus}
+          onViewParticipants={onViewParticipants}
         />
       ),
     },
@@ -239,6 +256,7 @@ type ChallengesTableProps = {
     challenge: PlatformChallenge,
     status: ChallengeStatus,
   ) => void;
+  readonly onViewParticipants?: (challenge: PlatformChallenge) => void;
   readonly pageIndex?: number;
   readonly pageCount?: number;
   readonly onPageChange?: (pageIndex: number, pageSize: number) => void;
@@ -249,6 +267,7 @@ export function ChallengesTable({
   onEditChallenge,
   onDeleteChallenge,
   onChangeStatus,
+  onViewParticipants,
   pageIndex,
   pageCount,
   onPageChange,
@@ -260,6 +279,7 @@ export function ChallengesTable({
         onEditChallenge,
         onDeleteChallenge,
         onChangeStatus,
+        onViewParticipants,
       })}
       enableDrag={false}
       enableSelection={false}

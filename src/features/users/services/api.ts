@@ -14,4 +14,7 @@ export const usersApi = {
       }),
     );
   },
+  updateUserRole: async (userId: string, role: string): Promise<void> => {
+    await apiClient.patch(`${basePath}/${userId}/role`, { role });
+  },
 };

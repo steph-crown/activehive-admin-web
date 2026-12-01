@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import {
@@ -9,7 +10,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import {
   CardFieldsSkeleton,
@@ -20,6 +21,7 @@ import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { cn, formatDate } from "@/lib/utils";
 import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
 import { QueryError } from "@/components/molecules/query-error";
+import { ExtendTrialDialog } from "./extend-trial-dialog";
 import { hasRealTrial, showsNextPayment } from "../lib/subscription-display";
 import { useSubscriptionDetailQuery, useRenewalHistoryQuery } from "../services";
 import type { SubscriptionRenewalHistory } from "../types";
@@ -75,6 +77,7 @@ function DateVal({ date }: { date: string | null | undefined }) {
 }
 
 export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPageProps) {
+  const [extendOpen, setExtendOpen] = useState(false);
   const {
     data: sub,
     isLoading: subLoading,
@@ -184,6 +187,17 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                       <CardHeader>
                         <CardTitle>Dates</CardTitle>
                         <CardDescription>Trial and subscription date timeline.</CardDescription>
+                        {sub.status?.toLowerCase() === "trial" && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-2 w-fit"
+                            onClick={() => setExtendOpen(true)}
+                          >
+                            Extend trial
+                          </Button>
+                        )}
                       </CardHeader>
                       <CardContent className="grid gap-4 text-sm">
                         {hasRealTrial(sub.trialStartDate, sub.trialEndDate) ? (
@@ -203,6 +217,12 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                         </div>
                       </CardContent>
                     </Card>
+
+                    <ExtendTrialDialog
+                      subscriptionId={subscriptionId}
+                      open={extendOpen}
+                      onOpenChange={setExtendOpen}
+                    />
 
                     {/* Subscriber */}
                     <Card>

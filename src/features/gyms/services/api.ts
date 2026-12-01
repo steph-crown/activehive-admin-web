@@ -38,7 +38,27 @@ export type GymActivityRow = {
 
 export type GymPageParams = { page?: number; limit?: number };
 
+export type UpdateGymPayload = {
+  name?: string;
+  description?: string;
+  phoneNumber?: string;
+  email?: string;
+  website?: string;
+  address?: {
+    street?: string;
+    city?: string;
+    state?: string;
+    zipCode?: string;
+    country?: string;
+    latitude?: number;
+    longitude?: number;
+  };
+};
+
 export const gymsApi = {
+  updateGym: async (id: string, payload: UpdateGymPayload): Promise<void> => {
+    await apiClient.patch(`${basePath}/${id}`, payload);
+  },
   getGymMembers: async (
     id: string,
     params: GymPageParams = {},
