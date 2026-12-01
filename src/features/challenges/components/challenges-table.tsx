@@ -66,7 +66,7 @@ function ChallengeRowActions({
   onViewParticipants,
 }: ChallengeRowActionsProps) {
   const [open, setOpen] = useState(false);
-  const showEdit = canEditChallenge(challenge.startDate);
+  const showEdit = canEditChallenge(challenge.status);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

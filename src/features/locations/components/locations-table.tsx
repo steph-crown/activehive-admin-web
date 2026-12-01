@@ -108,7 +108,11 @@ function makeLocationsColumns({
       return (
         <div className="text-sm">
           {Array.isArray(staff) && staff.length > 0 ? (
-            <span>
+            <span
+              title={staff
+                .map((s) => [s.firstName, s.lastName].filter(Boolean).join(" ") || s.email || "Staff")
+                .join(", ")}
+            >
               {staff.length} staff member{staff.length !== 1 ? "s" : ""}
             </span>
           ) : (

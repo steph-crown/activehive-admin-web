@@ -34,10 +34,12 @@ import {
   LEADERBOARD_METRICS,
   LEADERBOARD_PERIODS,
   LEADERBOARD_SCOPES,
+  LEADERBOARD_STATUSES,
   type LeaderboardMetric,
   type LeaderboardPayload,
   type LeaderboardPeriod,
   type LeaderboardScope,
+  type LeaderboardStatus,
   type PlatformLeaderboard,
 } from "../types";
 
@@ -50,6 +52,11 @@ const schema = yup.object({
   scope: yup.mixed<LeaderboardScope>().oneOf([...LEADERBOARD_SCOPES]).required(),
   metric: yup.mixed<LeaderboardMetric>().oneOf([...LEADERBOARD_METRICS]).required(),
   period: yup.mixed<LeaderboardPeriod>().oneOf([...LEADERBOARD_PERIODS]).required(),
+  status: yup.mixed<LeaderboardStatus>().oneOf([...LEADERBOARD_STATUSES]).required(),
+  city: yup.string().trim().default("").when("scope", {
+    is: "city",
+    then: (s) => s.required("City is required for city leaderboards"),
+  }),
   description: yup.string().default(""),
   gymId: yup.string().trim().default("").when("scope", {
     is: "gym",
@@ -69,6 +76,8 @@ const defaults: FormValues = {
   scope: "global",
   metric: "points",
   period: "weekly",
+  status: "active",
+  city: "",
   description: "",
   gymId: "",
   challengeId: "",
@@ -130,6 +139,8 @@ export function LeaderboardFormDialog({
             scope: leaderboard.scope,
             metric: leaderboard.metric,
             period: leaderboard.period,
+            status: leaderboard.status,
+            city: leaderboard.city ?? "",
             description: leaderboard.description ?? "",
             gymId: leaderboard.gymId ?? "",
             challengeId: leaderboard.challengeId ?? "",
@@ -145,6 +156,8 @@ export function LeaderboardFormDialog({
       scope: values.scope,
       metric: values.metric,
       period: values.period,
+      status: values.status,
+      city: values.scope === "city" ? values.city : undefined,
       description: values.description.trim() || undefined,
       gymId: values.scope === "gym" ? values.gymId : undefined,
       challengeId: values.scope === "challenge" ? values.challengeId : undefined,
@@ -222,6 +235,32 @@ export function LeaderboardFormDialog({
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <EnumSelect value={field.value} onChange={field.onChange} options={LEADERBOARD_STATUSES} />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {scope === "city" && (
+                <FormField
+                  control={form.control}
+                  name="city"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>City</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Lagos" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
               {scope === "gym" && (
                 <FormField
                   control={form.control}

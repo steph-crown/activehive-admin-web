@@ -13,6 +13,7 @@ import { BlockLoader } from "@/components/loader/block-loader";
 
 const Login = lazy(() => import("@/app/(auth)/login/page"));
 const ForgotPassword = lazy(() => import("@/app/(auth)/forgot-password/page"));
+const ResetPassword = lazy(() => import("@/app/(auth)/reset-password/page"));
 const Dashboard = lazy(() => import("@/app/dashboard/page"));
 const Users = lazy(() => import("@/app/dashboard/users/page"));
 const GymOwners = lazy(() => import("@/app/dashboard/gym-owners/page"));
@@ -51,6 +52,10 @@ const Reconciliations = lazy(() => import("@/app/dashboard/reconciliations/page"
 const PaymentOverride = lazy(() => import("@/app/dashboard/payment-override/page"));
 const Applications = lazy(() => import("@/app/dashboard/applications/page"));
 const Admins = lazy(() => import("@/app/dashboard/admins/page"));
+const SupportInbox = lazy(() => import("@/app/dashboard/support/page"));
+const PlatformTerms = lazy(() => import("@/app/dashboard/system/platform-terms/page"));
+const Withdrawals = lazy(() => import("@/app/dashboard/withdrawals/page"));
+const GiftCards = lazy(() => import("@/app/dashboard/gift-cards/page"));
 const Profile = lazy(() => import("@/app/profile/page"));
 const NotFound = lazy(() => import("@/app/not-found/page"));
 
@@ -64,6 +69,7 @@ function AppRoutes() {
           <Route element={<GuestOnly />}>
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
           </Route>
 
           <Route element={<RequireAdmin />}>
@@ -107,6 +113,10 @@ function AppRoutes() {
             <Route path="/dashboard/reconciliations" element={<Reconciliations />} />
             <Route path="/dashboard/payment-override" element={<PaymentOverride />} />
             <Route path="/dashboard/applications" element={<Applications />} />
+            <Route path="/dashboard/support" element={<SupportInbox />} />
+            <Route path="/dashboard/system/platform-terms" element={<PlatformTerms />} />
+            <Route path="/dashboard/withdrawals" element={<Withdrawals />} />
+            <Route path="/dashboard/gift-cards" element={<GiftCards />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

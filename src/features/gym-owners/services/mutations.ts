@@ -54,7 +54,8 @@ export const useDeactivateGymOwnerMutation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => gymOwnersApi.deactivateGymOwner(id),
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      gymOwnersApi.deactivateGymOwner(id, reason),
     onSuccess: () => {
       invalidateGymOwners(queryClient);
     },

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 
 import type {
   ChallengeStatus,
@@ -14,6 +15,16 @@ const invalidateChallenges = (
   queryClient.invalidateQueries({
     queryKey: challengesQueryKeys.list(),
   });
+};
+
+/** A 404 means the challenge was removed elsewhere, so refresh the list. */
+const refreshOnNotFound = (
+  queryClient: ReturnType<typeof useQueryClient>,
+  error: unknown,
+) => {
+  if (isAxiosError(error) && error.response?.status === 404) {
+    invalidateChallenges(queryClient);
+  }
 };
 
 export const useCreateChallengeMutation = () => {
@@ -34,6 +45,7 @@ export const useUpdateChallengeMutation = () => {
   return useMutation({
     mutationFn: (payload: UpdateChallengePayload) =>
       challengesApi.updateChallenge(payload),
+    onError: (error) => refreshOnNotFound(queryClient, error),
     onSuccess: () => {
       invalidateChallenges(queryClient);
     },
@@ -45,6 +57,7 @@ export const useDeleteChallengeMutation = () => {
 
   return useMutation({
     mutationFn: (id: string) => challengesApi.deleteChallenge(id),
+    onError: (error) => refreshOnNotFound(queryClient, error),
     onSuccess: () => {
       invalidateChallenges(queryClient);
     },
@@ -57,6 +70,7 @@ export const useUpdateChallengeStatusMutation = () => {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: ChallengeStatus }) =>
       challengesApi.updateChallengeStatus(id, status),
+    onError: (error) => refreshOnNotFound(queryClient, error),
     onSuccess: () => {
       invalidateChallenges(queryClient);
     },
@@ -84,6 +98,7 @@ export const useUpdateParticipantStatusMutation = () => {
         status,
         reason,
       ),
+    onError: (error) => refreshOnNotFound(queryClient, error),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: challengesQueryKeys.all });
     },

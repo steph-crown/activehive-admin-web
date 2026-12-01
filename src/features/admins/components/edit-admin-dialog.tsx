@@ -24,6 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useAuthStore } from "@/store/auth.store";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
 import { useToast } from "@/hooks/use-toast";
 import { changedPhoneOrUndefined, yupPhoneEditable } from "@/lib/phone";
 import { useUpdateAdminMutation } from "../services";
@@ -55,6 +56,8 @@ export function EditAdminDialog({
   const { showSuccess, showError } = useToast();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const isSelf = admin?.id === currentUserId;
+  const viewerIsSuperAdmin = useIsSuperAdmin();
+  const canEditEmail = isSelf || viewerIsSuperAdmin;
   const { mutateAsync: updateAdmin, isPending } = useUpdateAdminMutation();
 
   const form = useForm<EditAdminFormValues>({
@@ -86,8 +89,8 @@ export function EditAdminDialog({
       await updateAdmin({
         id: admin.id,
         payload: {
-          // Another admin's email is protected by the API (403).
-          ...(isSelf ? { email: values.email } : {}),
+          // Another admin's email can only be changed by a super admin (403 otherwise).
+          ...(canEditEmail && values.email !== admin.email ? { email: values.email } : {}),
           firstName: values.firstName,
           lastName: values.lastName,
           phoneNumber: changedPhoneOrUndefined(
@@ -154,12 +157,12 @@ export function EditAdminDialog({
                       type="email"
                       placeholder="admin@activehive.com"
                       {...field}
-                      disabled={!isSelf}
+                      disabled={!canEditEmail}
                     />
                   </FormControl>
-                  {!isSelf && (
+                  {!canEditEmail && (
                     <p className="text-muted-foreground text-xs">
-                      You cannot change another admin&apos;s email or password.
+                      Only a super admin can change another admin&apos;s email or password.
                     </p>
                   )}
                   <FormMessage />

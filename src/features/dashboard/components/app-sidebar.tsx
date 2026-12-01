@@ -3,9 +3,12 @@ import {
   IconBuildingStore,
   IconCertificate,
   IconChecklist,
+  IconBuildingBank,
   IconClipboardCheck,
   IconCreditCard,
   IconDashboard,
+  IconGift,
+  IconHeadset,
   IconMapPin,
   IconPencilDollar,
   IconPodium,
@@ -129,9 +132,24 @@ const data = {
       icon: IconChecklist,
     },
     {
+      title: "Withdrawals",
+      url: "/dashboard/withdrawals",
+      icon: IconBuildingBank,
+    },
+    {
+      title: "Gift Cards",
+      url: "/dashboard/gift-cards",
+      icon: IconGift,
+    },
+    {
       title: "Payment Override",
       url: "/dashboard/payment-override",
       icon: IconPencilDollar,
+    },
+    {
+      title: "Support Inbox",
+      url: "/dashboard/support",
+      icon: IconHeadset,
     },
   ],
 };

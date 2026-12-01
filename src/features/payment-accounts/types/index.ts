@@ -32,3 +32,11 @@ export type CreatePaymentAccountPayload = {
   isDefault?: boolean;
   notes?: string;
 };
+
+export type UpdatePaymentAccountPayload = {
+  name?: string;
+  accountType?: AccountType;
+  /** Merged into the stored details by the API. */
+  accountDetails?: PaymentAccountDetails;
+  notes?: string;
+};

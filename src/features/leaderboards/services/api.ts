@@ -1,6 +1,10 @@
 import { apiClient } from "@/lib/api-client";
 import type { PaginatedResponse } from "@/lib/types";
-import type { LeaderboardPayload, PlatformLeaderboard } from "../types";
+import type {
+  LeaderboardPayload,
+  LeaderboardRankings,
+  PlatformLeaderboard,
+} from "../types";
 
 const basePath = "/api/admin/leaderboards";
 
@@ -19,6 +23,11 @@ export const leaderboardsApi = {
     params: LeaderboardsListParams = {},
   ): Promise<PaginatedResponse<PlatformLeaderboard>> =>
     apiClient.get(basePath, { params }),
+  getRankings: (
+    id: string,
+    params: { page?: number; limit?: number },
+  ): Promise<LeaderboardRankings> =>
+    apiClient.get(`${basePath}/${id}/rankings`, { params }),
   createLeaderboard: (payload: LeaderboardPayload): Promise<PlatformLeaderboard> =>
     apiClient.post(basePath, payload),
   updateLeaderboard: (

@@ -1,4 +1,7 @@
+import { useState } from "react";
+
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
 import {
@@ -29,6 +32,7 @@ export function ConfirmGymOwnerStatusDialog({
     useActivateGymOwnerMutation();
 
   const isPending = deactivating || activating;
+  const [reason, setReason] = useState("");
 
   if (!owner) return null;
 
@@ -46,9 +50,10 @@ export function ConfirmGymOwnerStatusDialog({
       if (isActivate) {
         await activateOwner(owner.id);
       } else {
-        await deactivateOwner(owner.id);
+        await deactivateOwner({ id: owner.id, reason: reason.trim() || undefined });
       }
       showSuccess("Success", `${confirmLabel}d gym owner successfully`);
+      setReason("");
       onOpenChange(false);
     } catch (error) {
       showError("Error", getApiErrorMessage(error, "Action failed. Please try again."));
@@ -58,7 +63,10 @@ export function ConfirmGymOwnerStatusDialog({
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) setReason("");
+        onOpenChange(next);
+      }}
       title={title}
       description={description}
       confirmLabel={confirmLabel}
@@ -69,6 +77,20 @@ export function ConfirmGymOwnerStatusDialog({
         {owner.firstName} {owner.lastName}
       </p>
       <p className="text-muted-foreground text-xs">{owner.email}</p>
+      {!isActivate && (
+        <div className="mt-3 space-y-1.5">
+          <label htmlFor="deactivate-owner-reason" className="text-xs font-medium">
+            Reason (optional, recorded in the audit trail)
+          </label>
+          <Textarea
+            id="deactivate-owner-reason"
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+          />
+        </div>
+      )}
     </ConfirmDialog>
   );
 }

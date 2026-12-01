@@ -10,9 +10,11 @@ import {
   TableFilterSelect,
 } from "@/components/molecules/table-filter-bar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useLocationsQuery } from "@/features/locations/services";
 import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
 import { useLocationLedgerQuery } from "../services";
+import { LedgerAdjustmentDialog } from "./ledger-adjustment-dialog";
 import type { LedgerEntry, LedgerParams } from "../types";
 
 const columns: ColumnDef<LedgerEntry>[] = [
@@ -74,6 +76,7 @@ export function LedgerPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
+  const [adjusting, setAdjusting] = useState(false);
   const [limit, setLimit] = useState(20);
 
   const locationsQuery = useLocationsQuery({ limit: 100 });
@@ -114,8 +117,18 @@ export function LedgerPage() {
   return (
     <ListPageShell
       title="Ledger"
-      description="Read-only money movements for a location. Pick a location to view its ledger."
+      description="Money movements for a location. Pick a location to view its ledger, or record a manual adjustment."
+      actions={
+        <Button variant="outline" onClick={() => setAdjusting(true)}>
+          New adjustment
+        </Button>
+      }
     >
+      <LedgerAdjustmentDialog
+        open={adjusting}
+        onOpenChange={setAdjusting}
+        locationId={locationId || undefined}
+      />
       <TableFilterBar
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}

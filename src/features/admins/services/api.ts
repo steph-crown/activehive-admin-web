@@ -48,6 +48,9 @@ export const adminsApi = {
   deleteAdmin: async (id: string): Promise<void> => {
     await apiClient.delete(`/api/admin/admins/${id}`);
   },
+  setSuperAdmin: async (id: string, isSuperAdmin: boolean): Promise<void> => {
+    await apiClient.patch(`/api/admin/admins/${id}/super-admin`, { isSuperAdmin });
+  },
   deactivateAdmin: async (id: string): Promise<void> => {
     await apiClient.post(`/api/admin/admins/${id}/deactivate`);
   },

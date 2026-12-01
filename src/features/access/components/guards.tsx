@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { BlockLoader } from "@/components/loader/block-loader";
 import { StatusScreen } from "@/components/molecules/status-screen";
@@ -11,7 +12,23 @@ export function RequireAdmin() {
   const location = useLocation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logout = useAuthStore((state) => state.logout);
+  const syncUser = useAuthStore((state) => state.syncUser);
   const { data: profile, error, isLoading, refetch } = useProfileQuery(isAuthenticated);
+
+  // The login response does not carry isSuperAdmin, and a reload empties the
+  // store user, so mirror the profile into the store.
+  useEffect(() => {
+    if (!profile) return;
+    syncUser({
+      id: profile.id,
+      email: profile.email,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      role: profile.role,
+      status: profile.status,
+      isSuperAdmin: profile.isSuperAdmin === true,
+    });
+  }, [profile, syncUser]);
 
   if (!isAuthenticated) {
     return (

@@ -90,6 +90,8 @@ export type SubscriptionPlan = {
 };
 
 export type SubscriptionDetail = {
+  subscriberType: "gym_owner" | "trainer";
+  trainer: { id: string; name: string; email: string } | null;
   gym: { id: string; name: string };
   owner: { id: string; name: string; email: string };
   status: string;

@@ -111,7 +111,7 @@ const baseColumns: ColumnDef<Subscription>[] = [
   },
   {
     accessorKey: "gymOwner",
-    header: "Owner",
+    header: "Owner / Trainer",
     cell: ({ row }) => {
       const owner = row.original.gymOwner;
       if (!owner) {
@@ -123,6 +123,9 @@ const baseColumns: ColumnDef<Subscription>[] = [
               <span className="text-muted-foreground text-xs">(trainer)</span>
             </div>
           );
+        }
+        if (row.original.trainerId) {
+          return <span className="text-muted-foreground text-sm">Trainer</span>;
         }
         return <span className="text-muted-foreground">—</span>;
       }

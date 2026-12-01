@@ -8,6 +8,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
+import { QueryError } from "@/components/molecules/query-error";
+import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
+import { useMemberDetailQuery } from "../services";
 import type { Member } from "../types";
 
 type ViewMemberDialogProps = {
@@ -21,11 +24,16 @@ export function ViewMemberDialog({
   open,
   onOpenChange,
 }: ViewMemberDialogProps) {
+  const {
+    data: detail,
+    isLoading,
+    error,
+    refetch,
+  } = useMemberDetailQuery(open ? member?.id : undefined);
+
   if (!member) return null;
 
-  const memberships = Array.isArray(member.memberships)
-    ? member.memberships
-    : [];
+  const memberships = detail?.memberships ?? [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -63,13 +71,42 @@ export function ViewMemberDialog({
               {member.isEmailVerified ? "Verified" : "Not verified"}
             </p>
           </div>
-          <div className="grid gap-1">
+          <div className="grid gap-2">
             <span className="text-muted-foreground">Memberships</span>
-            <p className="font-medium">
-              {memberships.length > 0
-                ? `${memberships.length} membership${memberships.length !== 1 ? "s" : ""}`
-                : "No memberships"}
-            </p>
+            {isLoading ? (
+              <p className="text-muted-foreground">Loading memberships...</p>
+            ) : error ? (
+              <QueryError
+                error={error}
+                title="Could not load membership details"
+                onRetry={() => void refetch()}
+              />
+            ) : memberships.length === 0 ? (
+              <p className="font-medium">No memberships</p>
+            ) : (
+              <ul className="divide-y rounded-md border">
+                {memberships.map((m) => (
+                  <li key={m.id} className="flex items-start justify-between gap-3 p-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{m.gym?.name ?? "Unknown gym"}</p>
+                      <p className="text-muted-foreground text-xs">
+                        {m.plan?.name ?? "No plan"}
+                        {m.startDate ? ` · ${formatDate(m.startDate)}` : ""}
+                        {m.endDate ? ` to ${formatDate(m.endDate)}` : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <Badge variant="outline" className="capitalize">{m.status}</Badge>
+                      {m.price != null ? (
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          {formatMoneyDisplayAsNgn(m.price)}
+                        </p>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4 ">
             <div className="grid gap-1">

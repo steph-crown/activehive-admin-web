@@ -29,3 +29,13 @@ export type LedgerParams = {
   startDate?: string;
   endDate?: string;
 };
+
+export type LedgerAccountType = "location" | "platform" | "trainer" | "escrow";
+
+export type LedgerAdjustmentPayload = {
+  accountType: LedgerAccountType;
+  accountId: string;
+  amount: number;
+  isCredit: boolean;
+  reason: string;
+};

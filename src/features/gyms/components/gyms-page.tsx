@@ -6,7 +6,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { gymOwnersQueryKeys } from "@/features/gym-owners/services/queries";
 import { dashboardQueryKeys } from "@/features/dashboard/services/queries";
 import { useAdminSubscriptionPlansQuery } from "@/features/subscriptions/services/queries";
-import { rowMatchesDateField } from "@/lib/table-filters";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import { SectionCardsSkeleton } from "@/features/dashboard/components/dashboard-skeleton";
@@ -75,6 +74,10 @@ export function GymsPage() {
     if (planFilter !== "all") {
       params.subscriptionPlan = planFilter;
     }
+    if (dateFilter) {
+      params.dateFrom = dateFilter;
+      params.dateTo = dateFilter;
+    }
     const activeSort = sorting[0];
     if (activeSort) {
       params.sort = activeSort.id;
@@ -88,6 +91,7 @@ export function GymsPage() {
     approvalFilter,
     activeFilter,
     planFilter,
+    dateFilter,
     sorting,
   ]);
 
@@ -110,36 +114,13 @@ export function GymsPage() {
     [gymOwnerPlans],
   );
 
-  // The API has no date filter for gyms, so this filters the rows on the current page.
   const listRows = useMemo(
-    () =>
-      (response?.data ?? [])
-        .filter((g) => rowMatchesDateField(g.createdAt, dateFilter))
-        .map(toGymListRow),
-    [response, dateFilter],
+    () => (response?.data ?? []).map(toGymListRow),
+    [response],
   );
 
-  // Totals come from unfiltered, single-row queries so they cover every gym, not one page.
-  const totalGymsQuery = useGymsQuery({ page: 1, limit: 1 });
-  const activeGymsQuery = useGymsQuery({ page: 1, limit: 1, isActive: true });
-  const pendingGymsQuery = useGymsQuery({
-    page: 1,
-    limit: 1,
-    approvalStatus: "pending",
-  });
-
-  const summary = useMemo(
-    () => ({
-      totalGyms: totalGymsQuery.data?.pagination.total,
-      activeGyms: activeGymsQuery.data?.pagination.total,
-      pendingApproval: pendingGymsQuery.data?.pagination.total,
-      totalMembers: listRows.reduce(
-        (sum, g) => sum + (g.displayMemberTotal ?? 0),
-        0,
-      ),
-    }),
-    [totalGymsQuery.data, activeGymsQuery.data, pendingGymsQuery.data, listRows],
-  );
+  // Platform-wide totals computed by the API, unaffected by the list filters.
+  const summary = response?.summary;
 
   const pageCount = response?.pagination.totalPages;
 
@@ -198,10 +179,10 @@ export function GymsPage() {
                 ) : (
                   <>
                     <GymsSummaryCards
-                      totalGyms={summary.totalGyms}
-                      activeGyms={summary.activeGyms}
-                      pendingApproval={summary.pendingApproval}
-                      totalMembers={summary.totalMembers}
+                      totalGyms={summary?.totalGyms}
+                      activeGyms={summary?.activeGyms}
+                      pendingApproval={summary?.pendingGyms}
+                      totalMembers={summary?.totalMembers}
                     />
                     <TableFilterBar
                       searchValue={searchInput}

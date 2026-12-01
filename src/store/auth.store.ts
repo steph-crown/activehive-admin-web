@@ -10,6 +10,8 @@ export type AuthUser = {
   lastName?: string;
   role?: string;
   status?: string;
+  /** Only meaningful for admins; the API gates sensitive admin actions on it. */
+  isSuperAdmin?: boolean;
 };
 
 type AuthStore = {
@@ -22,6 +24,8 @@ type AuthStore = {
     refreshToken?: string | null;
   }) => void;
   setTokens: (token: string, refreshToken: string) => void;
+  /** Refreshes the signed-in user from the server (profile) without touching tokens. */
+  syncUser: (user: AuthUser) => void;
   /** Ends the session only if it still uses the token that was rejected. */
   expireSession: (rejectedToken: string) => void;
   logout: () => void;
@@ -41,6 +45,10 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   setTokens: (token, refreshToken) => {
     tokenStorage.setTokens(token, refreshToken);
     set({ token, isAuthenticated: true });
+  },
+  syncUser: (user) => {
+    if (!get().isAuthenticated) return;
+    set({ user });
   },
   expireSession: (rejectedToken) => {
     if (tokenStorage.getAccessToken() !== rejectedToken) return;

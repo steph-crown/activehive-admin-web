@@ -8,11 +8,9 @@ import {
 } from "@/components/molecules/table-filter-bar";
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
-import {
-  rowMatchesDateField,
-  rowMatchesSearch,
-} from "@/lib/table-filters";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useGymOwnersQuery } from "../services";
+import type { GymOwnersListParams } from "../services/api";
 import type { GymOwner } from "../types";
 import { GymOwnersTable } from "./gym-owners-table";
 import { ViewGymOwnerDialog } from "./view-gym-owner-dialog";
@@ -20,15 +18,6 @@ import { EditGymOwnerDialog } from "./edit-gym-owner-dialog";
 import { ConfirmGymOwnerStatusDialog } from "./confirm-gym-owner-status-dialog";
 
 type GymOwnerActionType = "activate" | "deactivate";
-
-const SEARCH_FIELDS = [
-  "email",
-  "firstName",
-  "lastName",
-  "phoneNumber",
-  "role",
-  "status",
-] as const;
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All statuses" },
@@ -44,23 +33,25 @@ export function GymOwnersPage() {
     owner: GymOwner;
     type: GymOwnerActionType;
   } | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
-  const { data, isLoading, error, refetch } = useGymOwnersQuery();
+  const apiParams = useMemo<GymOwnersListParams>(() => {
+    const params: GymOwnersListParams = { page, limit };
+    if (searchQuery) params.search = searchQuery;
+    if (statusFilter !== "all") params.status = statusFilter;
+    if (dateFilter) {
+      params.dateFrom = dateFilter;
+      params.dateTo = dateFilter;
+    }
+    return params;
+  }, [page, limit, searchQuery, statusFilter, dateFilter]);
 
-  const filteredData = useMemo(() => {
-    if (!data) return [];
-    return data.filter((row) => {
-      if (!rowMatchesSearch(row, searchQuery, SEARCH_FIELDS)) return false;
-      if (!rowMatchesDateField(row.createdAt, dateFilter)) return false;
-      if (statusFilter !== "all") {
-        if (row.status?.toLowerCase() !== statusFilter) return false;
-      }
-      return true;
-    });
-  }, [data, searchQuery, dateFilter, statusFilter]);
+  const { data, isLoading, error, refetch } = useGymOwnersQuery(apiParams);
 
   return (
     <SidebarProvider>
@@ -99,21 +90,30 @@ export function GymOwnersPage() {
                   }}
                 />
 
-                {isLoading ? (
+                {isLoading && !data ? (
                   <TableCardSkeleton rows={8} columns={6} />
                 
                 ) : (
                   <>
                     <TableFilterBar
-                      searchValue={searchQuery}
-                      onSearchChange={setSearchQuery}
-                      searchPlaceholder="Search gym owners..."
+                      searchValue={searchInput}
+                      onSearchChange={(v) => {
+                        setSearchInput(v);
+                        setPage(1);
+                      }}
+                      searchPlaceholder="Search by name, email, phone or gym..."
                       dateValue={dateFilter}
-                      onDateChange={setDateFilter}
+                      onDateChange={(v) => {
+                        setDateFilter(v);
+                        setPage(1);
+                      }}
                       extraFilters={
                         <TableFilterSelect
                           value={statusFilter}
-                          onValueChange={setStatusFilter}
+                          onValueChange={(v) => {
+                            setStatusFilter(v);
+                            setPage(1);
+                          }}
                           placeholder="Status"
                           options={STATUS_OPTIONS}
                           aria-label="Filter by status"
@@ -128,7 +128,13 @@ export function GymOwnersPage() {
                       />
                     ) : (
                       <GymOwnersTable
-                      data={filteredData}
+                      data={data?.data ?? []}
+                      pageIndex={page - 1}
+                      pageCount={data?.pagination.totalPages}
+                      onPageChange={(pageIndex, pageSize) => {
+                        setPage(pageIndex + 1);
+                        setLimit(pageSize);
+                      }}
                       onViewOwner={(owner) => setViewOwner(owner)}
                       onEditOwner={(owner) => setEditOwner(owner)}
                       onActivateOwner={(owner) =>

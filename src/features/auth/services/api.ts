@@ -13,4 +13,10 @@ export const authApi = {
     apiClient.post<unknown>(`${basePath}/logout`, { refreshToken }),
   forgotPassword: (payload: { email: string }): Promise<unknown> =>
     apiClient.post<unknown>(`${basePath}/forgot-password`, payload),
+  resetPassword: (payload: {
+    token: string;
+    newPassword: string;
+    confirmPassword: string;
+  }): Promise<unknown> =>
+    apiClient.post<unknown>(`${basePath}/reset-password`, payload),
 };

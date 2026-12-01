@@ -8,6 +8,17 @@ import type {
 
 const basePath = "/api/admin/gyms";
 
+/** Platform-wide counts, unaffected by the list filters. */
+export type GymsSummary = {
+  totalGyms: number;
+  activeGyms: number;
+  inactiveGyms: number;
+  pendingGyms: number;
+  totalMembers: number;
+};
+
+export type GymsListResponse = PaginatedResponse<Gym> & { summary?: GymsSummary };
+
 export type GymsListParams = {
   page?: number;
   limit?: number;
@@ -17,6 +28,8 @@ export type GymsListParams = {
   approvalStatus?: string;
   isActive?: boolean;
   subscriptionPlan?: string;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 export type GymMemberRow = {
@@ -26,6 +39,13 @@ export type GymMemberRow = {
   status: string;
   joinDate: string;
   lastCheckIn: string | null;
+};
+
+export type GymTrainerRow = {
+  id: string;
+  name: string;
+  email: string;
+  status: string;
 };
 
 export type GymActivityRow = {
@@ -68,6 +88,15 @@ export const gymsApi = {
       { params },
     );
   },
+  getGymTrainers: async (
+    id: string,
+    params: GymPageParams = {},
+  ): Promise<PaginatedResponse<GymTrainerRow>> => {
+    return await apiClient.get<PaginatedResponse<GymTrainerRow>>(
+      `${basePath}/${id}/trainers`,
+      { params },
+    );
+  },
   getGymActivity: async (
     id: string,
     params: GymPageParams = {},
@@ -77,8 +106,8 @@ export const gymsApi = {
       { params },
     );
   },
-  getGyms: async (params: GymsListParams = {}): Promise<PaginatedResponse<Gym>> => {
-    return await apiClient.get<PaginatedResponse<Gym>>(basePath, { params });
+  getGyms: async (params: GymsListParams = {}): Promise<GymsListResponse> => {
+    return await apiClient.get<GymsListResponse>(basePath, { params });
   },
   getGymById: async (id: string): Promise<GymDetailResponse> => {
     return await apiClient.get<GymDetailResponse>(`${basePath}/${id}`);

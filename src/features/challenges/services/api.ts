@@ -94,7 +94,7 @@ export const challengesApi = {
     });
     return toPlatformChallenge(normalizeChallengeApi(updated));
   },
-  deleteChallenge: async (id: string): Promise<void> => {
-    await apiClient.delete(`${basePath}/${id}`);
-  },
+  /** The API archives a live challenge or one with participants instead of deleting it. */
+  deleteChallenge: async (id: string): Promise<{ message: string }> =>
+    apiClient.delete<{ message: string }>(`${basePath}/${id}`),
 };

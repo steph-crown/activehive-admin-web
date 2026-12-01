@@ -2,6 +2,10 @@ import { useMemo, useState } from "react";
 import { QueryError } from "@/components/molecules/query-error";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useAuthStore } from "@/store/auth.store";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useIsSuperAdmin } from "@/hooks/use-is-super-admin";
+import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
 import {
@@ -11,7 +15,7 @@ import {
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { rowMatchesDateField } from "@/lib/table-filters";
-import { useAdminsQuery } from "../services";
+import { useAdminsQuery, useSetSuperAdminMutation } from "../services";
 import type { AdminsListParams } from "../services/api";
 import type { Admin } from "../types";
 import { AdminsTable } from "./admins-table";
@@ -36,6 +40,26 @@ export function AdminsPage() {
     type: AdminActionType;
   } | null>(null);
   const currentUserId = useAuthStore((state) => state.user?.id);
+  const viewerIsSuperAdmin = useIsSuperAdmin();
+  const { showSuccess, showError } = useToast();
+  const superAdminMutation = useSetSuperAdminMutation();
+  const [superAdminTarget, setSuperAdminTarget] = useState<Admin | null>(null);
+
+  const confirmSuperAdmin = async () => {
+    if (!superAdminTarget) return;
+    const next = !superAdminTarget.isSuperAdmin;
+    try {
+      await superAdminMutation.mutateAsync({ id: superAdminTarget.id, isSuperAdmin: next });
+      showSuccess(
+        "Success",
+        next ? "Super admin status granted." : "Super admin status removed.",
+      );
+      setSuperAdminTarget(null);
+    } catch (error) {
+      setSuperAdminTarget(null);
+      showError("Error", getApiErrorMessage(error, "Could not change super admin status."));
+    }
+  };
   const [searchInput, setSearchInput] = useState("");
   const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
@@ -97,6 +121,30 @@ export function AdminsPage() {
                     if (!open) setEditAdmin(null);
                   }}
                 />
+                <ConfirmDialog
+                  open={superAdminTarget !== null}
+                  onOpenChange={(open) => {
+                    if (!open && !superAdminMutation.isPending) setSuperAdminTarget(null);
+                  }}
+                  title={
+                    superAdminTarget?.isSuperAdmin
+                      ? "Remove super admin status"
+                      : "Make super admin"
+                  }
+                  description={
+                    superAdminTarget?.isSuperAdmin
+                      ? "This admin will no longer be able to delete, deactivate or re-credential other admins. The last active super admin cannot be removed."
+                      : "A super admin can delete, deactivate and activate other admins and change their email or password."
+                  }
+                  confirmLabel="Confirm"
+                  isLoading={superAdminMutation.isPending}
+                  onConfirm={confirmSuperAdmin}
+                >
+                  <p className="font-medium">
+                    {superAdminTarget?.firstName} {superAdminTarget?.lastName}
+                  </p>
+                  <p className="text-muted-foreground text-xs">{superAdminTarget?.email}</p>
+                </ConfirmDialog>
                 <ConfirmAdminActionDialog
                   admin={actionAdmin?.admin ?? null}
                   action={actionAdmin?.type ?? "delete"}
@@ -145,6 +193,8 @@ export function AdminsPage() {
                     <AdminsTable
                       data={filteredData}
                       currentUserId={currentUserId}
+                      viewerIsSuperAdmin={viewerIsSuperAdmin}
+                      onToggleSuperAdmin={setSuperAdminTarget}
                       onViewAdmin={(admin) => setViewAdmin(admin)}
                       onEditAdmin={(admin) => setEditAdmin(admin)}
                       onDeleteAdmin={(admin) =>

@@ -59,6 +59,29 @@ function makeTrainersColumns(
       },
     },
     {
+      id: "gym",
+      header: "Gym",
+      cell: ({ row }) => {
+        const { gym, gyms, isFreelanceTrainer } = row.original;
+        const extra = (gyms?.length ?? 0) - 1;
+        if (!gym) {
+          return (
+            <span className="text-muted-foreground text-sm">
+              {isFreelanceTrainer ? "Freelance" : "No gym"}
+            </span>
+          );
+        }
+        return (
+          <div className="text-sm">
+            {gym.name}
+            {extra > 0 ? (
+              <span className="text-muted-foreground"> +{extra} more</span>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
       accessorKey: "phoneNumber",
       header: "Phone",
       cell: ({ row }) => (

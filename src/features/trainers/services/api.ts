@@ -16,6 +16,7 @@ export type TrainersListParams = {
   limit?: number;
   search?: string;
   status?: string;
+  isFreelanceTrainer?: boolean;
 };
 
 export const trainersApi = {

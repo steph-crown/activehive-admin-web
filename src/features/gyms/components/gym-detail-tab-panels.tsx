@@ -40,14 +40,22 @@ import { Card } from "@/components/ui/card";
 import { TabsContent } from "@/components/ui/tabs";
 import { cn, formatDate } from "@/lib/utils";
 import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
-import { useGymActivityQuery, useGymMembersQuery } from "../services";
-import type { GymActivityRow, GymMemberRow } from "../services/api";
+import { ChangeSubscriptionPlanDialog } from "@/features/subscriptions/components/change-subscription-plan-dialog";
+import {
+  useGymActivityQuery,
+  useGymMembersQuery,
+  useGymTrainersQuery,
+} from "../services";
+import type {
+  GymActivityRow,
+  GymMemberRow,
+  GymTrainerRow,
+} from "../services/api";
 import type {
   Gym,
   GymLocation,
   GymRegistrationStatusRegistration,
   GymSubscription,
-  GymTrainer,
   GymRegistrationStatusResponse,
   ProposedLocation,
 } from "../types";
@@ -453,6 +461,89 @@ function GymMembersTable({ gymId }: { gymId: string }) {
   );
 }
 
+function GymTrainersTable({ gymId }: { gymId: string }) {
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useGymTrainersQuery(gymId, {
+    page,
+    limit: TAB_PAGE_SIZE,
+  });
+
+  const columns = useMemo<ColumnDef<GymTrainerRow>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "Trainer",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="font-semibold">{row.original.name.trim() || "—"}</span>
+        ),
+      },
+      {
+        accessorKey: "email",
+        header: "Email",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground text-sm">
+            {row.original.email}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const active = row.original.status?.toLowerCase() === "active";
+          return (
+            <Badge
+              variant="outline"
+              className={cn(
+                "gap-1.5 font-normal capitalize",
+                active && "border-emerald-200 bg-emerald-50 text-emerald-800",
+                !active && "text-muted-foreground",
+              )}
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  active ? "bg-emerald-600" : "bg-muted-foreground",
+                )}
+              />
+              {row.original.status}
+            </Badge>
+          );
+        },
+      },
+    ],
+    [],
+  );
+
+  if (error && !data) {
+    return (
+      <QueryError
+        error={error}
+        title="Could not load trainers"
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  return (
+    <DataTable
+      data={data?.data ?? []}
+      columns={columns}
+      isLoading={isLoading}
+      enableDrag={false}
+      enableSelection={false}
+      getRowId={(row) => row.id}
+      emptyMessage="No trainers to show."
+      pageIndex={page - 1}
+      pageCount={data?.pagination.totalPages}
+      onPageChange={(pageIndex) => setPage(pageIndex + 1)}
+    />
+  );
+}
+
 function GymActivityTable({ gymId }: { gymId: string }) {
   const [page, setPage] = useState(1);
   const { data, isLoading, error, refetch } = useGymActivityQuery(gymId, {
@@ -536,7 +627,6 @@ export type GymDetailTabPanelsProps = {
   planLabel: string;
   registrationDocuments: RegistrationDocuments;
   registrationStatus?: GymRegistrationStatusResponse | null;
-  trainers: GymTrainer[];
   metrics: {
     totalMembers: number;
     activeMembers: number;
@@ -556,10 +646,12 @@ export function GymDetailTabPanels({
   planLabel,
   registrationDocuments,
   registrationStatus,
-  trainers,
   metrics,
 }: GymDetailTabPanelsProps) {
+  const [changePlanOpen, setChangePlanOpen] = useState(false);
   const aboutText = gym.description?.trim() || null;
+  const currentPlanId =
+    typeof subscription?.platformPlanId === "string" ? subscription.platformPlanId : null;
 
   const ownerName = gym.owner
     ? `${gym.owner.firstName} ${gym.owner.lastName}`.trim()
@@ -588,68 +680,6 @@ export function GymDetailTabPanels({
     subscription?.monthlyPrice && String(subscription.monthlyPrice).trim()
       ? formatMoneyDisplayAsNgn(subscription.monthlyPrice)
       : "—";
-
-  const trainerColumns = useMemo<ColumnDef<GymTrainer>[]>(
-    () => [
-      {
-        accessorKey: "firstName",
-        header: "Trainer",
-        cell: ({ row }) => (
-          <span className="font-semibold">
-            {row.original.firstName} {row.original.lastName}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "email",
-        header: "Email",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground text-sm">
-            {row.original.email}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => {
-          const active = row.original.status?.toLowerCase() === "active";
-          return (
-            <Badge
-              variant="outline"
-              className={cn(
-                "gap-1.5 font-normal capitalize",
-                active &&
-                  "border-emerald-200 bg-emerald-50 text-emerald-800",
-                !active && "text-muted-foreground",
-              )}
-            >
-              <span
-                className={cn(
-                  "size-1.5 rounded-full",
-                  active ? "bg-emerald-600" : "bg-muted-foreground",
-                )}
-              />
-              {row.original.status}
-            </Badge>
-          );
-        },
-      },
-      {
-        accessorKey: "specialties",
-        header: "Specialties",
-        cell: ({ row }) => {
-          const specs = row.original.specialties;
-          return (
-            <span className="text-muted-foreground text-sm">
-              {specs && specs.length > 0 ? specs.join(", ") : "—"}
-            </span>
-          );
-        },
-      },
-    ],
-    [],
-  );
 
   return (
     <>
@@ -865,23 +895,36 @@ export function GymDetailTabPanels({
             </div>
           </div>
           <div className="mt-8 border-t border-[#F4F4F4] pt-6">
-            <Button variant="outline" size="sm" className="gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              disabled={!subscription}
+              title={subscription ? undefined : "This gym has no subscription to change"}
+              onClick={() => setChangePlanOpen(true)}
+            >
               <IconEdit className="size-4" />
               Change plan
             </Button>
+            <p className="text-muted-foreground mt-2 text-xs">
+              Moves the gym to another active plan without billing. The next renewal uses
+              the new price.
+            </p>
+            {subscription ? (
+              <ChangeSubscriptionPlanDialog
+                subscriptionId={subscription.id}
+                planType="gym_owner"
+                currentPlanId={currentPlanId}
+                open={changePlanOpen}
+                onOpenChange={setChangePlanOpen}
+              />
+            ) : null}
           </div>
         </Card>
       </TabsContent>
 
       <TabsContent value="trainers" className="mt-4">
-        <DataTable
-          data={trainers}
-          columns={trainerColumns}
-          enableDrag={false}
-          enableSelection={false}
-          getRowId={(row) => row.id}
-          emptyMessage="No trainers to show."
-        />
+        <GymTrainersTable gymId={gymId} />
       </TabsContent>
 
       <TabsContent value="locations" className="mt-4">

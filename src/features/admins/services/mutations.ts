@@ -1,3 +1,4 @@
+import { profileQueryKeys } from "@/features/profile/services/queries";
 import { usersQueryKeys } from "@/features/users/services/queries";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -72,6 +73,19 @@ export const useActivateAdminMutation = () => {
     mutationFn: (id: string) => adminsApi.activateAdmin(id),
     onSuccess: () => {
       invalidateAdmins(queryClient);
+    },
+  });
+};
+
+export const useSetSuperAdminMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isSuperAdmin }: { id: string; isSuperAdmin: boolean }) =>
+      adminsApi.setSuperAdmin(id, isSuperAdmin),
+    onSuccess: () => {
+      invalidateAdmins(queryClient);
+      queryClient.invalidateQueries({ queryKey: profileQueryKeys.all });
     },
   });
 };

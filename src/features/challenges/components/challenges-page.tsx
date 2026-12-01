@@ -137,14 +137,15 @@ export function ChallengesPage() {
 
   const handleDeleteConfirm = () => {
     if (!deleteChallenge) return;
-    const { id, name, status } = deleteChallenge;
+    const { id, name } = deleteChallenge;
     deleteMutation.mutate(id, {
-      onSuccess: () => {
-        if (status === "active") {
-          showSuccess("Challenge archived", `${name} was archived, not deleted.`);
-        } else {
-          showSuccess("Challenge deleted", `${name} was removed.`);
-        }
+      onSuccess: (result) => {
+        // The API decides: a live challenge or one with participants is archived.
+        const archived = /archived/i.test(result.message);
+        showSuccess(
+          archived ? "Challenge archived" : "Challenge deleted",
+          archived ? `${name} was archived, not deleted.` : `${name} was removed.`,
+        );
         setDeleteChallenge(null);
       },
       onError: (err) => {
@@ -240,7 +241,9 @@ export function ChallengesPage() {
                   title="Change challenge status"
                   description={
                     statusChange
-                      ? `Set "${statusChange.challenge.name}" to ${challengeStatusLabel[statusChange.status].toLowerCase()}?`
+                      ? statusChange.status === "completed"
+                        ? `Complete "${statusChange.challenge.name}"? This closes it out: winners are counted and rewards are paid. It cannot be undone.`
+                        : `Set "${statusChange.challenge.name}" to ${challengeStatusLabel[statusChange.status].toLowerCase()}?`
                       : undefined
                   }
                   confirmLabel="Confirm"

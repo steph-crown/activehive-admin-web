@@ -13,6 +13,13 @@ export type ChartDataPoint = {
   count: number;
 };
 
+/** New records this calendar month against last month; percent is null when last month had none. */
+export type MonthlyChange = {
+  thisMonth: number;
+  lastMonth: number;
+  changePercent: number | null;
+};
+
 export type DashboardStats = {
   totalUsers: number;
   totalGymOwners: number;
@@ -26,4 +33,5 @@ export type DashboardStats = {
   activeGyms: number;
   activeSubscriptions: number;
   activeChallengesCount: number;
+  monthlyChange?: Partial<Record<string, MonthlyChange>>;
 };

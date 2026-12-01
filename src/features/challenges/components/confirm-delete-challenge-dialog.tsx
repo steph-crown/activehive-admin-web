@@ -24,11 +24,11 @@ export function ConfirmDeleteChallengeDialog({
       onOpenChange={onOpenChange}
       title="Delete challenge"
       description={
-        challenge.status === "active"
-          ? "This challenge is active, so it will be archived rather than deleted. It stays in the list with the Archived status."
-          : "This permanently removes the challenge."
+        challenge.status === "active" || challenge.participantCount > 0
+          ? "This challenge is live or has participants, so it will be archived rather than deleted. It stays in the list with the Archived status."
+          : "This permanently removes the challenge unless it turns out to have participants, in which case it is archived."
       }
-      confirmLabel={challenge.status === "active" ? "Archive" : "Delete"}
+      confirmLabel={challenge.status === "active" || challenge.participantCount > 0 ? "Archive" : "Delete"}
       confirmVariant="destructive"
       isLoading={isLoading}
       onConfirm={onConfirm}

@@ -1,11 +1,28 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 
+import { DataTable } from "@/components/data-table/data-table";
 import { ListPageShell } from "@/components/layouts/list-page-shell";
+import { TableCardSkeleton } from "@/components/loader/page-skeleton";
+import { QueryError } from "@/components/molecules/query-error";
+import {
+  TableFilterBar,
+  TableFilterSelect,
+} from "@/components/molecules/table-filter-bar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -23,10 +40,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useToast } from "@/hooks/use-toast";
+import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
-import { useOverridePaymentStatusMutation } from "../services";
-import type { PaymentStatus } from "../types";
+import {
+  useAdminPaymentsQuery,
+  useOverridePaymentStatusMutation,
+} from "../services";
+import type { AdminPayment, AdminPaymentsParams, PaymentStatus } from "../types";
 
 const STATUS_LABELS: Record<PaymentStatus, string> = {
   pending: "Pending",
@@ -36,43 +59,97 @@ const STATUS_LABELS: Record<PaymentStatus, string> = {
   cancelled: "Cancelled",
 };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STATUS_FILTER_OPTIONS = [
+  { value: "all", label: "All statuses" },
+  ...(Object.keys(STATUS_LABELS) as PaymentStatus[]).map((value) => ({
+    value,
+    label: STATUS_LABELS[value],
+  })),
+];
+
+const TYPE_FILTER_OPTIONS = [
+  { value: "all", label: "All types" },
+  { value: "subscription", label: "Subscription" },
+  { value: "membership", label: "Membership" },
+];
 
 const schema = yup.object({
-  paymentId: yup
-    .string()
-    .trim()
-    .matches(UUID_RE, "Enter the payment's UUID")
-    .required("Payment ID is required"),
   status: yup
     .mixed<PaymentStatus>()
     .oneOf(Object.keys(STATUS_LABELS) as PaymentStatus[])
     .required("Select a status"),
-  transactionId: yup.string().trim().default(""),
+  transactionId: yup.string().trim().max(200, "At most 200 characters").default(""),
+  reason: yup
+    .string()
+    .trim()
+    .required("A reason is required")
+    .max(500, "At most 500 characters"),
 });
 
 type FormValues = yup.InferType<typeof schema>;
 
+function payerName(p: AdminPayment): string {
+  const name = [p.payer?.firstName, p.payer?.lastName].filter(Boolean).join(" ").trim();
+  return name || p.payer?.email || "Unknown payer";
+}
+
 export function PaymentOverridePage() {
   const { showSuccess, showError } = useToast();
   const { mutateAsync, isPending } = useOverridePaymentStatusMutation();
+
+  const [searchInput, setSearchInput] = useState("");
+  const search = useDebouncedValue(searchInput.trim());
+  const [referenceInput, setReferenceInput] = useState("");
+  const reference = useDebouncedValue(referenceInput.trim());
+  const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+
+  const [selected, setSelected] = useState<AdminPayment | null>(null);
   const [pending, setPending] = useState<FormValues | null>(null);
   const [typed, setTyped] = useState("");
 
+  const params = useMemo<AdminPaymentsParams>(() => {
+    const p: AdminPaymentsParams = { page, limit };
+    if (search) p.search = search;
+    if (reference) p.reference = reference;
+    if (statusFilter !== "all") p.status = statusFilter as PaymentStatus;
+    if (typeFilter !== "all") p.paymentType = typeFilter as "subscription" | "membership";
+    if (dateFilter) {
+      p.dateFrom = `${dateFilter}T00:00:00.000Z`;
+      p.dateTo = `${dateFilter}T23:59:59.999Z`;
+    }
+    return p;
+  }, [page, limit, search, reference, statusFilter, typeFilter, dateFilter]);
+
+  const { data, isLoading, error, refetch } = useAdminPaymentsQuery(params);
+
   const form = useForm<FormValues>({
     resolver: yupResolver(schema),
-    defaultValues: { paymentId: "", status: "completed", transactionId: "" },
+    defaultValues: { status: "completed", transactionId: "", reason: "" },
   });
   const status = form.watch("status");
 
+  const choose = (payment: AdminPayment) => {
+    setSelected(payment);
+    form.reset({
+      status: "completed",
+      transactionId: "",
+      reason: "",
+    });
+  };
+
   const handleConfirm = async () => {
-    if (!pending) return;
+    if (!pending || !selected) return;
     if (typed.trim() !== "CONFIRM") return;
     try {
       const result = await mutateAsync({
-        paymentId: pending.paymentId,
+        paymentId: selected.id,
         payload: {
           status: pending.status,
+          reason: pending.reason,
           ...(pending.status === "completed" && pending.transactionId
             ? { transactionId: pending.transactionId }
             : {}),
@@ -80,97 +157,259 @@ export function PaymentOverridePage() {
       });
       showSuccess(
         "Payment updated",
-        `Payment is ${STATUS_LABELS[result.status]?.toLowerCase() ?? result.status}. Repeating a completion on an already completed payment changes nothing.`,
+        `Payment is ${STATUS_LABELS[result.status]?.toLowerCase() ?? result.status}. Setting the status a payment already has changes nothing.`,
       );
       setPending(null);
+      setSelected(null);
       setTyped("");
-      form.reset({ paymentId: "", status: "completed", transactionId: "" });
-    } catch (error) {
-      showError("Error", getApiErrorMessage(error, "Could not update the payment."));
+    } catch (err) {
+      setPending(null);
+      showError("Could not update the payment", getApiErrorMessage(err, "Please try again."));
     }
   };
+
+  const columns = useMemo<ColumnDef<AdminPayment>[]>(
+    () => [
+      {
+        accessorKey: "reference",
+        header: "Reference",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{row.original.reference ?? "—"}</span>
+        ),
+      },
+      {
+        id: "payer",
+        header: "Payer",
+        cell: ({ row }) => (
+          <div>
+            <div className="text-sm font-medium">{payerName(row.original)}</div>
+            <div className="text-muted-foreground text-xs">
+              {row.original.gym?.name ?? row.original.location?.locationName ?? ""}
+            </div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "paymentType",
+        header: "Type",
+        cell: ({ row }) => <span className="text-sm capitalize">{row.original.paymentType}</span>,
+      },
+      {
+        accessorKey: "amount",
+        header: "Amount",
+        cell: ({ row }) => (
+          <span className="text-sm tabular-nums">
+            {formatMoneyDisplayAsNgn(Number(row.original.amount))}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => (
+          <Badge variant="outline">{STATUS_LABELS[row.original.status]}</Badge>
+        ),
+      },
+      {
+        accessorKey: "createdAt",
+        header: "Created",
+        cell: ({ row }) => (
+          <span className="text-sm whitespace-nowrap">
+            {new Date(row.original.createdAt).toLocaleString()}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        cell: ({ row }) => (
+          <Button size="sm" variant="outline" onClick={() => choose(row.original)}>
+            Select
+          </Button>
+        ),
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const alreadyCompleted = selected?.status === "completed";
 
   return (
     <ListPageShell
       title="Payment Override"
-      description="Manually set a payment's status, for example after an offline or bank-transfer payment that the gateway never reported."
+      description="Find a payment, then manually set its status, for example after an offline or bank-transfer payment the gateway never reported."
     >
-      <div className="max-w-xl space-y-4">
-        <div className="border-destructive/40 rounded-lg border p-4 text-sm">
-          Setting a payment to <strong>Completed</strong> activates the linked
-          subscription or membership and books the payment in the ledger. There
-          is no undo here and no reason is stored by the API, so keep your own
-          record of why. The payment is not looked up first: check the ID
-          carefully.
-        </div>
-        <Form {...form}>
-          <form
-            onSubmit={form.handleSubmit((values) => {
-              setTyped("");
-              setPending(values);
-            })}
-            className="space-y-4"
-          >
-            <FormField
-              control={form.control}
-              name="paymentId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Payment ID</FormLabel>
-                  <FormControl>
-                    <Input placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+      <div className="border-destructive/40 mb-4 rounded-lg border p-4 text-sm">
+        Setting a payment to <strong>Completed</strong> activates the linked subscription
+        or membership and books the payment in the ledger. A reason is required and is
+        stored with the change. A payment that is already completed cannot be overridden
+        to another status.
+      </div>
+      <TableFilterBar
+        searchValue={searchInput}
+        onSearchChange={(v) => {
+          setSearchInput(v);
+          setPage(1);
+        }}
+        searchPlaceholder="Search by payer name or email..."
+        dateValue={dateFilter}
+        onDateChange={(v) => {
+          setDateFilter(v);
+          setPage(1);
+        }}
+        extraFilters={
+          <>
+            <Input
+              value={referenceInput}
+              onChange={(e) => {
+                setReferenceInput(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Reference"
+              aria-label="Search by payment reference"
+              className="h-10 w-[160px] border-[#F4F4F4] bg-white"
             />
-            <FormField
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>New status</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {(Object.keys(STATUS_LABELS) as PaymentStatus[]).map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {STATUS_LABELS[s]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
+            <TableFilterSelect
+              value={statusFilter}
+              onValueChange={(v) => {
+                setStatusFilter(v);
+                setPage(1);
+              }}
+              placeholder="Status"
+              options={STATUS_FILTER_OPTIONS}
+              aria-label="Filter by status"
             />
-            {status === "completed" ? (
+            <TableFilterSelect
+              value={typeFilter}
+              onValueChange={(v) => {
+                setTypeFilter(v);
+                setPage(1);
+              }}
+              placeholder="Type"
+              options={TYPE_FILTER_OPTIONS}
+              aria-label="Filter by payment type"
+            />
+          </>
+        }
+      />
+      {isLoading && !data ? (
+        <TableCardSkeleton rows={8} columns={6} />
+      ) : error && !data ? (
+        <QueryError error={error} title="Could not load payments" onRetry={() => void refetch()} />
+      ) : (
+        <DataTable
+          data={data?.data ?? []}
+          columns={columns}
+          enableDrag={false}
+          enableSelection={false}
+          getRowId={(row) => row.id}
+          emptyMessage="No payments match these filters."
+          pageIndex={page - 1}
+          pageCount={data?.pagination.totalPages}
+          onPageChange={(pageIndex, pageSize) => {
+            setPage(pageIndex + 1);
+            setLimit(pageSize);
+          }}
+        />
+      )}
+
+      <Dialog
+        open={selected !== null && pending === null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Override payment status</DialogTitle>
+            <DialogDescription>
+              {selected
+                ? `${selected.reference ?? selected.id} · ${payerName(selected)} · ${formatMoneyDisplayAsNgn(Number(selected.amount))}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+          {alreadyCompleted ? (
+            <p className="text-destructive rounded-md border border-dashed p-3 text-sm" role="alert">
+              This payment is already completed. A completed payment cannot be overridden to
+              another status; the server rejects the change.
+            </p>
+          ) : null}
+          <p className="text-sm">
+            Current status: <strong>{selected ? STATUS_LABELS[selected.status] : ""}</strong>
+          </p>
+          <Form {...form}>
+            <form
+              onSubmit={form.handleSubmit((values) => {
+                setTyped("");
+                setPending(values);
+              })}
+              className="space-y-4"
+            >
               <FormField
                 control={form.control}
-                name="transactionId"
+                name="status"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Transaction ID (optional)</FormLabel>
+                    <FormLabel>New status</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {(Object.keys(STATUS_LABELS) as PaymentStatus[]).map((s) => (
+                          <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {status === "completed" ? (
+                <FormField
+                  control={form.control}
+                  name="transactionId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Transaction ID (optional)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Bank or gateway reference" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : null}
+              <FormField
+                control={form.control}
+                name="reason"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Reason</FormLabel>
                     <FormControl>
-                      <Input placeholder="Bank or gateway reference" {...field} />
+                      <Textarea rows={3} placeholder="Why is this being changed?" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-            ) : null}
-            <Button type="submit">Review change</Button>
-          </form>
-        </Form>
-      </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setSelected(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={alreadyCompleted}>
+                  Review change
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
-        open={pending != null}
+        open={pending !== null}
         onOpenChange={(open) => {
-          if (!open) setPending(null);
+          if (!open && !isPending) setPending(null);
         }}
         title="Confirm payment status change"
         description={
@@ -186,18 +425,16 @@ export function PaymentOverridePage() {
         <dl className="space-y-1">
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Payment</dt>
-            <dd className="font-mono text-xs">{pending?.paymentId}</dd>
+            <dd className="font-mono text-xs">{selected?.reference ?? selected?.id}</dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">New status</dt>
             <dd className="font-semibold">{pending ? STATUS_LABELS[pending.status] : ""}</dd>
           </div>
-          {pending?.status === "completed" && pending.transactionId ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Transaction ID</dt>
-              <dd>{pending.transactionId}</dd>
-            </div>
-          ) : null}
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Reason</dt>
+            <dd className="text-right">{pending?.reason}</dd>
+          </div>
         </dl>
         <div className="mt-3 space-y-1.5">
           <Label htmlFor="override-confirm" className="text-xs">

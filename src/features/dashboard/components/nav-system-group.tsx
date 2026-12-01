@@ -25,6 +25,7 @@ const SYSTEM_LINKS = [
   { title: "System Configuration", url: "/dashboard/system/config" },
   { title: "Notification Templates", url: "/dashboard/system/notification-templates" },
   { title: "Role Templates", url: "/dashboard/system/role-templates" },
+  { title: "Terms and Privacy", url: "/dashboard/system/platform-terms" },
 ];
 
 /** Collapsible "System" section for the platform-level admin pages. */

@@ -26,6 +26,9 @@ import type { Admin } from "../types";
 
 type AdminsColumnCallbacks = {
   currentUserId?: string;
+  /** Whether the signed-in admin is a super admin. */
+  viewerIsSuperAdmin?: boolean;
+  onToggleSuperAdmin?: (admin: Admin) => void;
   onViewAdmin?: (admin: Admin) => void;
   onEditAdmin?: (admin: Admin) => void;
   onDeleteAdmin?: (admin: Admin) => void;
@@ -33,20 +36,31 @@ type AdminsColumnCallbacks = {
   onDeactivateAdmin?: (admin: Admin) => void;
 };
 
-const PROTECTED_ADMIN_REASON =
-  "Admin accounts are protected: you cannot delete or deactivate another admin.";
+const SUPER_ADMIN_ONLY_REASON =
+  "Only a super admin can delete, deactivate or activate other admins.";
+const TARGET_IS_SUPER_REASON =
+  "Remove this admin's super admin status before deleting or deactivating them.";
 
-function ProtectedMenuItem({ label }: { label: string }) {
+/** A disabled menu item that explains why it is unavailable. */
+function DisabledMenuItem({
+  label,
+  reason,
+  destructive = false,
+}: {
+  label: string;
+  reason: string;
+  destructive?: boolean;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <div>
-          <DropdownMenuItem disabled variant="destructive">
+          <DropdownMenuItem disabled variant={destructive ? "destructive" : "default"}>
             {label}
           </DropdownMenuItem>
         </div>
       </TooltipTrigger>
-      <TooltipContent side="left">{PROTECTED_ADMIN_REASON}</TooltipContent>
+      <TooltipContent side="left">{reason}</TooltipContent>
     </Tooltip>
   );
 }
@@ -56,6 +70,8 @@ function makeAdminsColumns(
 ): ColumnDef<Admin>[] {
   const {
     currentUserId,
+    viewerIsSuperAdmin = false,
+    onToggleSuperAdmin,
     onViewAdmin,
     onEditAdmin,
     onDeleteAdmin,
@@ -77,8 +93,11 @@ function makeAdminsColumns(
       cell: ({ row }) => {
         const admin = row.original;
         return (
-          <div>
-            {admin.firstName} {admin.lastName}
+          <div className="flex items-center gap-2">
+            <span>
+              {admin.firstName} {admin.lastName}
+            </span>
+            {admin.isSuperAdmin ? <Badge variant="default">Super admin</Badge> : null}
           </div>
         );
       },
@@ -133,13 +152,20 @@ function makeAdminsColumns(
         const isActive = admin.status === "active";
         const isPending = admin.status === "pending";
         const isSelf = admin.id === currentUserId;
-        // Other admins cannot be deleted or deactivated (API returns 403);
-        // reactivating an inactive admin is still allowed.
+        // The API only lets an active super admin delete, deactivate or
+        // activate other admins, and never another super admin directly.
         const hasStatusActions =
           !isSelf &&
           !isPending &&
           ((isActive && onDeactivateAdmin) || (!isActive && onActivateAdmin));
         const hasDelete = Boolean(onDeleteAdmin) && !isSelf;
+        const blockedReason = !viewerIsSuperAdmin
+          ? SUPER_ADMIN_ONLY_REASON
+          : admin.isSuperAdmin
+            ? TARGET_IS_SUPER_REASON
+            : null;
+        const canToggleSuper =
+          viewerIsSuperAdmin && Boolean(onToggleSuperAdmin) && admin.status === "active";
 
         return (
           <DropdownMenu>
@@ -164,16 +190,36 @@ function makeAdminsColumns(
                   Edit
                 </DropdownMenuItem>
               )}
-              {(hasStatusActions || hasDelete) && <DropdownMenuSeparator />}
-              {hasStatusActions && isActive && onDeactivateAdmin && (
-                <ProtectedMenuItem label="Deactivate" />
-              )}
-              {hasStatusActions && !isActive && onActivateAdmin && (
-                <DropdownMenuItem onClick={() => onActivateAdmin(admin)}>
-                  Activate
+              {canToggleSuper && onToggleSuperAdmin && (
+                <DropdownMenuItem onClick={() => onToggleSuperAdmin(admin)}>
+                  {admin.isSuperAdmin ? "Remove super admin" : "Make super admin"}
                 </DropdownMenuItem>
               )}
-              {hasDelete && <ProtectedMenuItem label="Delete" />}
+              {(hasStatusActions || hasDelete) && <DropdownMenuSeparator />}
+              {hasStatusActions && isActive && onDeactivateAdmin &&
+                (blockedReason ? (
+                  <DisabledMenuItem label="Deactivate" reason={blockedReason} destructive />
+                ) : (
+                  <DropdownMenuItem variant="destructive" onClick={() => onDeactivateAdmin(admin)}>
+                    Deactivate
+                  </DropdownMenuItem>
+                ))}
+              {hasStatusActions && !isActive && onActivateAdmin &&
+                (viewerIsSuperAdmin ? (
+                  <DropdownMenuItem onClick={() => onActivateAdmin(admin)}>
+                    Activate
+                  </DropdownMenuItem>
+                ) : (
+                  <DisabledMenuItem label="Activate" reason={SUPER_ADMIN_ONLY_REASON} />
+                ))}
+              {hasDelete && onDeleteAdmin &&
+                (blockedReason ? (
+                  <DisabledMenuItem label="Delete" reason={blockedReason} destructive />
+                ) : (
+                  <DropdownMenuItem variant="destructive" onClick={() => onDeleteAdmin(admin)}>
+                    Delete
+                  </DropdownMenuItem>
+                ))}
             </DropdownMenuContent>
           </DropdownMenu>
         );
@@ -184,6 +230,8 @@ function makeAdminsColumns(
 
 type AdminsTableProps = {
   currentUserId?: string;
+  viewerIsSuperAdmin?: boolean;
+  onToggleSuperAdmin?: (admin: Admin) => void;
   data: Admin[];
   onViewAdmin?: (admin: Admin) => void;
   onEditAdmin?: (admin: Admin) => void;
@@ -198,6 +246,8 @@ type AdminsTableProps = {
 export function AdminsTable({
   data,
   currentUserId,
+  viewerIsSuperAdmin,
+  onToggleSuperAdmin,
   onViewAdmin,
   onEditAdmin,
   onDeleteAdmin,
@@ -212,6 +262,8 @@ export function AdminsTable({
       data={data}
       columns={makeAdminsColumns({
         currentUserId,
+        viewerIsSuperAdmin,
+        onToggleSuperAdmin,
         onViewAdmin,
         onEditAdmin,
         onDeleteAdmin,

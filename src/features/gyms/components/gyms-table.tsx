@@ -214,6 +214,13 @@ function makeGymsColumns({
                   </DropdownMenuItem>
                 </>
               )}
+              {gym.approvalStatus === "rejected" && (
+                <DropdownMenuItem asChild>
+                  <Link to={`/dashboard/gyms/${gym.id}`}>
+                    View rejection details
+                  </Link>
+                </DropdownMenuItem>
+              )}
               {canToggleStatus && isActive && onDeactivateGym && (
                 <DropdownMenuItem onClick={() => onDeactivateGym(gym)}>
                   Deactivate

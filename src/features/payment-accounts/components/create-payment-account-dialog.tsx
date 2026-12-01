@@ -32,8 +32,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/get-api-error-message";
-import { useCreatePaymentAccountMutation } from "../services";
-import type { AccountType, PaymentAccountDetails } from "../types";
+import {
+  useCreatePaymentAccountMutation,
+  useUpdatePaymentAccountMutation,
+} from "../services";
+import type { AccountType, PaymentAccount, PaymentAccountDetails } from "../types";
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   bank_account: "Bank account",
@@ -114,19 +117,45 @@ function buildDetails(values: FormValues): PaymentAccountDetails {
   }
 }
 
+function accountToValues(account: PaymentAccount): FormValues {
+  const d = account.accountDetails;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    name: account.name,
+    accountType: account.accountType,
+    bankName: str(d.bankName),
+    accountName: str(d.accountName),
+    accountNumber: str(d.accountNumber),
+    routingNumber: str(d.routingNumber),
+    swiftCode: str(d.swiftCode),
+    provider: str(d.provider),
+    phoneNumber: str(d.phoneNumber),
+    gatewayName: str(d.gatewayName),
+    gatewayAccountId: str(d.gatewayAccountId),
+    isDefault: account.isDefault,
+    notes: account.notes ?? "",
+  };
+}
+
 type TextFieldName = Exclude<keyof FormValues, "accountType" | "isDefault">;
 
 type CreatePaymentAccountDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** When set the dialog edits this account instead of creating one. */
+  account?: PaymentAccount | null;
 };
 
 export function CreatePaymentAccountDialog({
   open,
   onOpenChange,
+  account = null,
 }: Readonly<CreatePaymentAccountDialogProps>) {
   const { showSuccess, showError } = useToast();
-  const { mutateAsync, isPending } = useCreatePaymentAccountMutation();
+  const createMutation = useCreatePaymentAccountMutation();
+  const updateMutation = useUpdatePaymentAccountMutation();
+  const isEdit = account !== null;
+  const isPending = createMutation.isPending || updateMutation.isPending;
   const form = useForm<FormValues>({
     resolver: yupResolver(schema),
     defaultValues: EMPTY,
@@ -134,22 +163,41 @@ export function CreatePaymentAccountDialog({
   const accountType = form.watch("accountType");
 
   useEffect(() => {
-    if (open) form.reset(EMPTY);
-  }, [open, form]);
+    if (open) form.reset(account ? accountToValues(account) : EMPTY);
+  }, [open, account, form]);
 
   const onSubmit = async (values: FormValues) => {
     try {
-      await mutateAsync({
-        name: values.name,
-        accountType: values.accountType,
-        accountDetails: buildDetails(values),
-        isDefault: values.isDefault,
-        notes: values.notes || undefined,
-      });
-      showSuccess("Success", "Payment account created");
+      if (account) {
+        await updateMutation.mutateAsync({
+          id: account.id,
+          payload: {
+            name: values.name,
+            accountType: values.accountType,
+            accountDetails: buildDetails(values),
+            notes: values.notes,
+          },
+        });
+        showSuccess("Success", "Payment account updated");
+      } else {
+        await createMutation.mutateAsync({
+          name: values.name,
+          accountType: values.accountType,
+          accountDetails: buildDetails(values),
+          isDefault: values.isDefault,
+          notes: values.notes || undefined,
+        });
+        showSuccess("Success", "Payment account created");
+      }
       onOpenChange(false);
     } catch (error) {
-      showError("Error", getApiErrorMessage(error, "Could not create the account."));
+      showError(
+        "Error",
+        getApiErrorMessage(
+          error,
+          isEdit ? "Could not update the account." : "Could not create the account.",
+        ),
+      );
     }
   };
 
@@ -173,10 +221,9 @@ export function CreatePaymentAccountDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle>New payment account</DialogTitle>
+          <DialogTitle>{isEdit ? "Edit payment account" : "New payment account"}</DialogTitle>
           <DialogDescription>
-            Where the platform receives payments. Accounts cannot be edited or
-            removed after they are created. API keys and secrets are not
+            Where the platform receives payments. API keys and secrets are not
             collected here.
           </DialogDescription>
         </DialogHeader>
@@ -242,6 +289,7 @@ export function CreatePaymentAccountDialog({
                 </FormItem>
               )}
             />
+            {isEdit ? null : (
             <FormField
               control={form.control}
               name="isDefault"
@@ -262,6 +310,7 @@ export function CreatePaymentAccountDialog({
                 </FormItem>
               )}
             />
+            )}
             <DialogFooter>
               <Button
                 type="button"
@@ -272,7 +321,7 @@ export function CreatePaymentAccountDialog({
                 Cancel
               </Button>
               <Button type="submit" loading={isPending}>
-                Create account
+                {isEdit ? "Save changes" : "Create account"}
               </Button>
             </DialogFooter>
           </form>

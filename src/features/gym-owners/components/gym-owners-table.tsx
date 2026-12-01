@@ -238,6 +238,9 @@ type GymOwnersTableProps = {
   onEditOwner?: (owner: GymOwner) => void;
   onActivateOwner?: (owner: GymOwner) => void;
   onDeactivateOwner?: (owner: GymOwner) => void;
+  pageIndex?: number;
+  pageCount?: number;
+  onPageChange?: (pageIndex: number, pageSize: number) => void;
 };
 
 export function GymOwnersTable({
@@ -246,6 +249,9 @@ export function GymOwnersTable({
   onEditOwner,
   onActivateOwner,
   onDeactivateOwner,
+  pageIndex,
+  pageCount,
+  onPageChange,
 }: GymOwnersTableProps) {
   return (
     <DataTable
@@ -259,6 +265,9 @@ export function GymOwnersTable({
       enableDrag={false}
       enableSelection={false}
       getRowId={(row) => row.id}
+      pageIndex={pageIndex}
+      pageCount={pageCount}
+      onPageChange={onPageChange}
     />
   );
 }

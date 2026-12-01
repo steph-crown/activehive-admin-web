@@ -401,6 +401,14 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                   </div>
                 </div>
 
+                {gym.approvalStatus === "rejected" && !canFinalize && (
+                  <p className="text-muted-foreground rounded-md border p-3 text-sm">
+                    This application was rejected. The reason is on the Documents
+                    tab. The owner can resubmit, and the new
+                    application will then appear here for review.
+                  </p>
+                )}
+
                 <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
                   {gymKpiCards.map((card) => (
                     <SectionMetricCard
@@ -444,7 +452,6 @@ export function GymDetailPage({ gymId }: GymDetailPageProps) {
                       registration?.registration?.documents ?? null
                     }
                     registrationStatus={registration ?? null}
-                    trainers={gym.trainers}
                     metrics={{
                       totalMembers,
                       activeMembers,

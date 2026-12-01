@@ -36,6 +36,8 @@ export type Profile = {
   trainerGyms: unknown[];
   memberships: unknown[];
   fitnessGoals: unknown[];
+  /** Present for admins; true for a super admin. */
+  isSuperAdmin?: boolean;
   bio?: string | null;
   specialization?: string | null;
   address?: ProfileAddress | null;

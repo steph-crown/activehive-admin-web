@@ -21,8 +21,7 @@ import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { useSubscriptionsQuery, useSubscriptionStatsQuery } from "../services";
 import type { SubscriptionsListParams } from "../services/api";
-import type { Subscription } from "../types";
-import { matchesText } from "../lib/subscription-display";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SubscriptionsTable } from "./subscriptions-table";
 
 const SUBSCRIPTION_STATUS_OPTIONS = [
@@ -47,16 +46,9 @@ const METRIC_BASE_VARS = {
   "--grey-500": "#959595",
 } as Record<string, string>;
 
-function matchesSubscriberType(row: Subscription, filter: string): boolean {
-  if (filter === "all") return true;
-  const hasTrainer = row.trainerId != null && String(row.trainerId).trim() !== "";
-  if (filter === "trainer") return hasTrainer;
-  if (filter === "gym_owner") return !hasTrainer;
-  return true;
-}
-
 export function SubscriptionsPage() {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const searchQuery = useDebouncedValue(searchInput.trim());
   const [dateFilter, setDateFilter] = useState("");
   const [subscriptionStatusFilter, setSubscriptionStatusFilter] =
     useState("all");
@@ -69,9 +61,20 @@ export function SubscriptionsPage() {
     if (subscriptionStatusFilter !== "all") {
       params.status = subscriptionStatusFilter;
     }
+    if (searchQuery) params.search = searchQuery;
+    if (subscriberTypeFilter !== "all") {
+      params.subscriberType = subscriberTypeFilter as "gym_owner" | "trainer";
+    }
     if (dateFilter) params.dateFrom = dateFilter;
     return params;
-  }, [page, limit, subscriptionStatusFilter, dateFilter]);
+  }, [
+    page,
+    limit,
+    subscriptionStatusFilter,
+    subscriberTypeFilter,
+    searchQuery,
+    dateFilter,
+  ]);
 
   const {
     data: response,
@@ -80,28 +83,6 @@ export function SubscriptionsPage() {
     refetch,
   } = useSubscriptionsQuery(apiParams);
   const { data: stats, isError: statsError } = useSubscriptionStatsQuery();
-
-  // The API supports neither search nor subscriber type, so both are applied
-  // to the rows of the current page only.
-  const filteredSubscriptions = useMemo(() => {
-    const list = response?.data ?? [];
-    return list.filter(
-      (row) =>
-        matchesSubscriberType(row, subscriberTypeFilter) &&
-        matchesText(searchQuery, [
-          row.gym?.name,
-          row.gymOwner?.firstName,
-          row.gymOwner?.lastName,
-          row.gymOwner?.email,
-          row.trainer?.firstName,
-          row.trainer?.lastName,
-          row.trainer?.email,
-          row.platformPlan?.name,
-          row.plan,
-        ]),
-    );
-  }, [response, subscriberTypeFilter, searchQuery]);
-  const isPageFiltered = subscriberTypeFilter !== "all" || searchQuery.trim() !== "";
 
   const pageCount = response?.pagination.totalPages;
   const statsValue = (n: number | undefined) =>
@@ -189,9 +170,12 @@ export function SubscriptionsPage() {
                 ) : null}
 
                 <TableFilterBar
-                  searchValue={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  searchPlaceholder="Search this page by gym, owner or plan..."
+                  searchValue={searchInput}
+                  onSearchChange={(v) => {
+                    setSearchInput(v);
+                    setPage(1);
+                  }}
+                  searchPlaceholder="Search by gym, owner, trainer or plan..."
                   dateValue={dateFilter}
                   onDateChange={(v) => {
                     setDateFilter(v);
@@ -201,7 +185,10 @@ export function SubscriptionsPage() {
                     <>
                       <TableFilterSelect
                         value={subscriberTypeFilter}
-                        onValueChange={setSubscriberTypeFilter}
+                        onValueChange={(v) => {
+                          setSubscriberTypeFilter(v);
+                          setPage(1);
+                        }}
                         placeholder="Subscriber type"
                         options={SUBSCRIBER_TYPE_OPTIONS}
                         aria-label="Filter by gym owner or trainer"
@@ -219,12 +206,6 @@ export function SubscriptionsPage() {
                     </>
                   }
                 />
-                {isPageFiltered ? (
-                  <p className="text-muted-foreground -mt-2 text-xs">
-                    Search and subscriber type only filter the rows on the current
-                    page.
-                  </p>
-                ) : null}
                 {isLoading ? (
                   <TableCardSkeleton rows={7} columns={5} />
                 ) : error ? (
@@ -236,7 +217,7 @@ export function SubscriptionsPage() {
                 ) : (
                   <div className="mt-4">
                     <SubscriptionsTable
-                      data={filteredSubscriptions}
+                      data={response?.data ?? []}
                       pageIndex={page - 1}
                       pageCount={pageCount}
                       onPageChange={(pageIndex, pageSize) => {

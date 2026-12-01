@@ -25,6 +25,12 @@ const STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
 ];
 
+const TYPE_OPTIONS = [
+  { value: "all", label: "All trainers" },
+  { value: "freelance", label: "Freelance" },
+  { value: "gym", label: "Gym trainers" },
+];
+
 const ONBOARDING_OPTIONS = [
   { value: "all", label: "All trainers" },
   { value: "complete", label: "Onboarding complete" },
@@ -43,6 +49,7 @@ export function TrainersPage() {
   const [dateFilter, setDateFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [onboardingFilter, setOnboardingFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -50,8 +57,9 @@ export function TrainersPage() {
     const params: TrainersListParams = { page, limit };
     if (searchQuery) params.search = searchQuery;
     if (statusFilter !== "all") params.status = statusFilter;
+    if (typeFilter !== "all") params.isFreelanceTrainer = typeFilter === "freelance";
     return params;
-  }, [page, limit, searchQuery, statusFilter]);
+  }, [page, limit, searchQuery, statusFilter, typeFilter]);
 
   const {
     data: response,
@@ -141,6 +149,16 @@ export function TrainersPage() {
                             placeholder="Status"
                             options={STATUS_OPTIONS}
                             aria-label="Filter by status"
+                          />
+                          <TableFilterSelect
+                            value={typeFilter}
+                            onValueChange={(v) => {
+                              setTypeFilter(v);
+                              setPage(1);
+                            }}
+                            placeholder="Trainer type"
+                            options={TYPE_OPTIONS}
+                            aria-label="Filter by freelance or gym trainer"
                           />
                           <TableFilterSelect
                             value={onboardingFilter}

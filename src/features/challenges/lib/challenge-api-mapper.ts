@@ -43,6 +43,11 @@ export function toPlatformChallenge(raw: ChallengeApi): PlatformChallenge {
     startsAt: startDate ? scheduleStartToIso(startDate) : new Date().toISOString(),
     endsAt: endDate ? scheduleEndToIso(endDate) : new Date().toISOString(),
     rewardPoints: raw.rewards?.points ?? 0,
+    targetInvites:
+      typeof raw.metadata?.targetInvites === "number"
+        ? raw.metadata.targetInvites
+        : null,
+    autoPublish: raw.metadata?.autoPublish === true,
     participantCount: raw.participantCount ?? 0,
     createdAt: raw.createdAt ?? new Date().toISOString(),
   };
@@ -67,7 +72,13 @@ function toApiWriteBody(
     },
     // Streak challenges are scored by the streak, not by reward points.
     rewards: payload.type === "streak" ? {} : { points: payload.rewardPoints },
-    metadata: {},
+    metadata:
+      payload.type === "invites"
+        ? { targetInvites: payload.targetInvites ?? 5 }
+        : {},
+    ...(payload.autoPublish !== undefined
+      ? { autoPublish: payload.autoPublish }
+      : {}),
     ...(status ? { status } : {}),
   };
 }
@@ -80,7 +91,9 @@ export function toApiCreateBody(
 
 export function toApiUpdateBody(
   payload: UpdateChallengePayload,
-): Omit<ApiChallengeWriteBody, "type" | "metadata"> {
+): Omit<ApiChallengeWriteBody, "type" | "metadata"> & {
+  metadata?: Record<string, unknown>;
+} {
   // The type can't change after creation, and edits must not wipe fields the
   // form doesn't show.
   const full = toApiWriteBody(payload, payload.status);
@@ -90,6 +103,10 @@ export function toApiUpdateBody(
     description: full.description,
     schedule: full.schedule,
     rewards: full.rewards,
+    // Only invites challenges carry editable metadata. The API replaces the
+    // whole metadata object, so other types never send it.
+    ...(payload.type === "invites" ? { metadata: full.metadata } : {}),
+    ...(full.autoPublish !== undefined ? { autoPublish: full.autoPublish } : {}),
     ...(full.status ? { status: full.status } : {}),
   };
 }

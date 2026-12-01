@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 
@@ -20,6 +20,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -30,10 +31,11 @@ import {
 } from "@/components/ui/select";
 import {
   CHALLENGE_STATUSES,
+  CREATE_STATUSES,
   CHALLENGE_TYPES,
   challengeStatusLabel,
   createChallengeFormSchema,
-  editChallengeFormSchema,
+  buildEditChallengeFormSchema,
   emptyChallengeFormValues,
   type ChallengeFormValues,
 } from "../lib/challenge-form-schema";
@@ -41,7 +43,7 @@ import {
   canEditChallenge,
   dateInputToRangeIso,
   minEndDateInput,
-  minFutureDateInput,
+  minStartDateInput,
 } from "../lib/challenge-form-utils";
 import { challengeTypeLabel } from "../lib/challenge-display";
 import type { ChallengeStatus, ChallengeType, PlatformChallenge } from "../types";
@@ -53,6 +55,8 @@ export type ChallengeFormSubmitValues = {
   startsAt: string;
   endsAt: string;
   rewardPoints: number;
+  targetInvites?: number;
+  autoPublish?: boolean;
   status?: ChallengeStatus;
 };
 
@@ -74,6 +78,8 @@ function toFormValues(challenge: PlatformChallenge): ChallengeFormValues {
     startsAt: challenge.startDate,
     endsAt: challenge.endDate,
     rewardPoints: challenge.rewardPoints,
+    targetInvites: challenge.targetInvites ?? 5,
+    autoPublish: challenge.autoPublish,
   };
 }
 
@@ -87,11 +93,20 @@ export function ChallengeFormDialog({
 }: ChallengeFormDialogProps) {
   const isEdit = mode === "edit";
   const isLockedEdit =
-    isEdit && challenge != null && !canEditChallenge(challenge.startDate);
+    isEdit && challenge != null && !canEditChallenge(challenge.status);
+  const schema = useMemo(
+    () =>
+      isEdit
+        ? buildEditChallengeFormSchema(
+            challenge
+              ? { startsAt: challenge.startDate, endsAt: challenge.endDate }
+              : undefined,
+          )
+        : createChallengeFormSchema,
+    [isEdit, challenge],
+  );
   const form = useForm<ChallengeFormValues>({
-    resolver: yupResolver(
-      isEdit ? editChallengeFormSchema : createChallengeFormSchema,
-    ) as unknown as Resolver<ChallengeFormValues>,
+    resolver: yupResolver(schema) as unknown as Resolver<ChallengeFormValues>,
     defaultValues: emptyChallengeFormValues,
   });
   const startsAtValue = form.watch("startsAt");
@@ -122,7 +137,11 @@ export function ChallengeFormDialog({
       startsAt: range.startsAt,
       endsAt: range.endsAt,
       rewardPoints: values.type === "streak" ? 0 : (values.rewardPoints as number),
-      ...(isEdit ? { status: values.status! } : {}),
+      ...(values.type === "invites"
+        ? { targetInvites: values.targetInvites as number }
+        : {}),
+      autoPublish: values.autoPublish ?? false,
+      status: values.status!,
     });
   };
 
@@ -163,7 +182,7 @@ export function ChallengeFormDialog({
                 name="type"
                 render={({ field }) => (
                   <FormItem
-                    className={isEdit ? "min-w-0" : "min-w-0 sm:col-span-2"}
+                    className="min-w-0"
                   >
                     <FormLabel>Type</FormLabel>
                     <FormControl>
@@ -189,7 +208,6 @@ export function ChallengeFormDialog({
                   </FormItem>
                 )}
               />
-              {isEdit && (
                 <FormField
                   control={form.control}
                   name="status"
@@ -207,7 +225,7 @@ export function ChallengeFormDialog({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {CHALLENGE_STATUSES.map((status) => (
+                            {(isEdit ? CHALLENGE_STATUSES : CREATE_STATUSES).map((status) => (
                               <SelectItem key={status} value={status}>
                                 {challengeStatusLabel[status]}
                               </SelectItem>
@@ -215,6 +233,36 @@ export function ChallengeFormDialog({
                           </SelectContent>
                         </Select>
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              {form.watch("type") === "invites" && (
+                <FormField
+                  control={form.control}
+                  name="targetInvites"
+                  render={({ field }) => (
+                    <FormItem className="min-w-0 sm:col-span-2">
+                      <FormLabel>Target invites</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          step={1}
+                          {...field}
+                          value={field.value ?? ""}
+                          onChange={(event) =>
+                            field.onChange(
+                              event.target.value === ""
+                                ? ""
+                                : Number(event.target.value),
+                            )
+                          }
+                        />
+                      </FormControl>
+                      <p className="text-muted-foreground text-xs">
+                        Friends a member must invite to complete the challenge.
+                      </p>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -258,7 +306,7 @@ export function ChallengeFormDialog({
                     <FormControl>
                       <Input
                         type="date"
-                        min={minFutureDateInput()}
+                        min={isEdit ? undefined : minStartDateInput()}
                         {...field}
                         onChange={(event) => {
                           field.onChange(event);
@@ -279,7 +327,7 @@ export function ChallengeFormDialog({
                     <FormControl>
                       <Input
                         type="date"
-                        min={minEndDateInput(startsAtValue)}
+                        min={isEdit ? undefined : minEndDateInput(startsAtValue)}
                         {...field}
                       />
                     </FormControl>
@@ -305,6 +353,25 @@ export function ChallengeFormDialog({
                 </FormItem>
               )}
             />
+            {form.watch("status") === "draft" && (
+              <FormField
+                control={form.control}
+                name="autoPublish"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-2">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value === true}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                      />
+                    </FormControl>
+                    <FormLabel className="font-normal">
+                      Publish automatically on the start date
+                    </FormLabel>
+                  </FormItem>
+                )}
+              />
+            )}
             <DialogFooter>
               <Button
                 type="button"

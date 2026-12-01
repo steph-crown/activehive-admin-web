@@ -4,11 +4,12 @@ import type {
   GymActivityRow,
   GymMemberRow,
   GymPageParams,
+  GymTrainerRow,
   GymsListParams,
+  GymsListResponse,
 } from "./api";
 import type { PaginatedResponse } from "@/lib/types";
 import type {
-  Gym,
   GymDetailResponse,
   GymRegistrationStatusResponse,
 } from "../types";
@@ -22,7 +23,7 @@ export const gymsQueryKeys = {
 };
 
 export const useGymsQuery = (params: GymsListParams = {}) =>
-  useQuery<PaginatedResponse<Gym>>({
+  useQuery<GymsListResponse>({
     queryKey: [...gymsQueryKeys.list(), params],
     queryFn: () => gymsApi.getGyms(params),
     placeholderData: keepPreviousData,
@@ -36,6 +37,18 @@ export const useGymMembersQuery = (
   useQuery<PaginatedResponse<GymMemberRow>>({
     queryKey: [...gymsQueryKeys.all, "members", id, params],
     queryFn: () => gymsApi.getGymMembers(id, params),
+    enabled: Boolean(id) && enabled,
+    placeholderData: keepPreviousData,
+  });
+
+export const useGymTrainersQuery = (
+  id: string,
+  params: GymPageParams,
+  enabled = true,
+) =>
+  useQuery<PaginatedResponse<GymTrainerRow>>({
+    queryKey: [...gymsQueryKeys.all, "trainers", id, params],
+    queryFn: () => gymsApi.getGymTrainers(id, params),
     enabled: Boolean(id) && enabled,
     placeholderData: keepPreviousData,
   });

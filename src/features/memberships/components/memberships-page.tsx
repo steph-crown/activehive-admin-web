@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TableCardSkeleton } from "@/components/loader/page-skeleton";
+import { QueryError } from "@/components/molecules/query-error";
 import { TableFilterBar } from "@/components/molecules/table-filter-bar";
 import { AppSidebar } from "@/features/dashboard/components/app-sidebar";
 import { SiteHeader } from "@/features/dashboard/components/site-header";
@@ -18,19 +19,18 @@ type MembershipRow = {
 };
 
 export function MembershipsPage() {
-  const { data, isLoading, error } = useMembershipsQuery();
+  const { data, isLoading, error, refetch } = useMembershipsQuery();
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("");
 
-  const rows = Array.isArray(data) ? (data as MembershipRow[]) : [];
-
   const filteredData = useMemo(() => {
+    const rows = Array.isArray(data) ? (data as MembershipRow[]) : [];
     return rows.filter((row) => {
       if (!rowMatchesSearch(row, searchQuery)) return false;
       if (!rowMatchesDateField(row.createdAt, dateFilter)) return false;
       return true;
     });
-  }, [rows, searchQuery, dateFilter]);
+  }, [data, searchQuery, dateFilter]);
 
   return (
     <SidebarProvider>
@@ -48,24 +48,24 @@ export function MembershipsPage() {
                   </p>
                 </div>
 
+                <TableFilterBar
+                  searchValue={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  searchPlaceholder="Search memberships..."
+                  dateValue={dateFilter}
+                  onDateChange={setDateFilter}
+                />
                 {isLoading ? (
                   <TableCardSkeleton rows={8} columns={6} />
                 ) : error ? (
-                  <div className="text-destructive">
-                    Error loading memberships. Check console for details.
-                  </div>
-                ) : data ? (
-                  <>
-                    <TableFilterBar
-                      searchValue={searchQuery}
-                      onSearchChange={setSearchQuery}
-                      searchPlaceholder="Search memberships..."
-                      dateValue={dateFilter}
-                      onDateChange={setDateFilter}
-                    />
-                    <MembershipsTable data={filteredData} />
-                  </>
-                ) : null}
+                  <QueryError
+                    error={error}
+                    title="Could not load memberships"
+                    onRetry={() => void refetch()}
+                  />
+                ) : (
+                  <MembershipsTable data={filteredData} />
+                )}
               </div>
             </div>
           </div>

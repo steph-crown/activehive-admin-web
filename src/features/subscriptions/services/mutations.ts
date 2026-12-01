@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   subscriptionsApi,
+  type SubscriptionActionInput,
   type CreateSubscriptionPlanPayload,
   type UpdateSubscriptionPlanPayload,
   type RenewSubscriptionPayload,
@@ -189,6 +190,42 @@ export const useExtendTrialMutation = () => {
     }) => subscriptionsApi.extendTrial(subscriptionId, additionalDays),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: subscriptionsQueryKeys.all });
+    },
+  });
+};
+
+export const useSubscriptionActionMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      subscriptionId,
+      input,
+    }: {
+      subscriptionId: string;
+      input: SubscriptionActionInput;
+    }) => subscriptionsApi.runAction(subscriptionId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: subscriptionsQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["gyms"] });
+    },
+  });
+};
+
+export const useSetAutoRenewMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      subscriptionId,
+      autoRenew,
+    }: {
+      subscriptionId: string;
+      autoRenew: boolean;
+    }) => subscriptionsApi.setAutoRenew(subscriptionId, autoRenew),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: subscriptionsQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ["gyms"] });
     },
   });
 };

@@ -29,7 +29,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { BADGE_TYPES, type BadgePayload, type BadgeType, type PlatformBadge } from "../types";
+import {
+  BADGE_STATUSES,
+  BADGE_TYPES,
+  type BadgePayload,
+  type BadgeStatus,
+  type BadgeType,
+  type PlatformBadge,
+} from "../types";
 
 const badgeSchema = yup.object({
   name: yup.string().trim().required("Name is required"),
@@ -41,6 +48,7 @@ const badgeSchema = yup.object({
       "Use lowercase letters, numbers, and hyphens only",
     ),
   type: yup.mixed<BadgeType>().oneOf([...BADGE_TYPES]).required(),
+  status: yup.mixed<BadgeStatus>().oneOf([...BADGE_STATUSES]).required(),
   description: yup.string().default(""),
   iconUrl: yup
     .string()
@@ -67,6 +75,7 @@ const defaultValues: FormValues = {
   name: "",
   slug: "",
   type: "milestone",
+  status: "active",
   description: "",
   iconUrl: "",
   criteriaType: "attendance",
@@ -113,6 +122,7 @@ export function CreateBadgeDialog({
             name: badge.name,
             slug: badge.slug,
             type: badge.type,
+            status: badge.status,
             description: badge.description ?? "",
             iconUrl: badge.iconUrl ?? "",
             criteriaType: badge.criteria?.type ?? "attendance",
@@ -129,6 +139,7 @@ export function CreateBadgeDialog({
       name: values.name,
       slug: values.slug,
       type: values.type,
+      status: values.status,
       description: values.description.trim() || undefined,
       iconUrl: values.iconUrl.trim() || undefined,
       criteria: {
@@ -205,6 +216,30 @@ export function CreateBadgeDialog({
                       </FormControl>
                       <SelectContent>
                         {BADGE_TYPES.map((t) => (
+                          <SelectItem key={t} value={t} className="capitalize">
+                            {t}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Status</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="h-10 w-full min-w-0 capitalize">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {BADGE_STATUSES.map((t) => (
                           <SelectItem key={t} value={t} className="capitalize">
                             {t}
                           </SelectItem>

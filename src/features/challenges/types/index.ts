@@ -4,7 +4,8 @@ export type ChallengeType =
   | "weight_loss"
   | "attendance"
   | "steps"
-  | "custom";
+  | "custom"
+  | "invites";
 
 export type ChallengeStatus =
   | "draft"
@@ -62,6 +63,9 @@ export type PlatformChallenge = {
   endsAt: string;
   rewardPoints: number;
   participantCount: number;
+  /** Invites needed to complete an invites challenge (metadata.targetInvites). */
+  targetInvites: number | null;
+  autoPublish: boolean;
   createdAt: string;
 };
 
@@ -73,6 +77,10 @@ export type CreateChallengePayload = {
   startsAt: string;
   endsAt: string;
   rewardPoints: number;
+  /** Only for invites challenges; the API defaults to 5. */
+  targetInvites?: number;
+  autoPublish?: boolean;
+  status?: ChallengeStatus;
 };
 
 export type UpdateChallengePayload = CreateChallengePayload & {
@@ -90,6 +98,7 @@ export type ApiChallengeWriteBody = {
   gymId?: string;
   metadata?: Record<string, unknown>;
   status?: ChallengeStatus;
+  autoPublish?: boolean;
 };
 
 export type ParticipantStatus =

@@ -22,6 +22,7 @@ function statusVariant(status: LeaderboardStatus): "default" | "secondary" | "ou
 
 type LeaderboardsTableProps = {
   readonly data: PlatformLeaderboard[];
+  readonly onViewRankings?: (leaderboard: PlatformLeaderboard) => void;
   readonly onEdit?: (leaderboard: PlatformLeaderboard) => void;
   readonly onDelete?: (leaderboard: PlatformLeaderboard) => void;
   readonly pageIndex?: number;
@@ -31,6 +32,7 @@ type LeaderboardsTableProps = {
 
 export function LeaderboardsTable({
   data,
+  onViewRankings,
   onEdit,
   onDelete,
   pageIndex,
@@ -55,6 +57,13 @@ export function LeaderboardsTable({
         accessorKey: "scope",
         header: "Scope",
         cell: ({ row }) => <Badge variant="outline">{humanize(row.original.scope)}</Badge>,
+      },
+      {
+        id: "city",
+        header: "City",
+        cell: ({ row }) => (
+          <span className="text-sm">{row.original.city?.trim() || "—"}</span>
+        ),
       },
       {
         accessorKey: "metric",
@@ -96,7 +105,7 @@ export function LeaderboardsTable({
       {
         id: "actions",
         cell: ({ row }) =>
-          onEdit || onDelete ? (
+          onEdit || onDelete || onViewRankings ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -109,6 +118,11 @@ export function LeaderboardsTable({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
+                {onViewRankings && (
+                  <DropdownMenuItem onClick={() => onViewRankings(row.original)}>
+                    View rankings
+                  </DropdownMenuItem>
+                )}
                 {onEdit && (
                   <DropdownMenuItem onClick={() => onEdit(row.original)}>Edit</DropdownMenuItem>
                 )}
@@ -125,7 +139,7 @@ export function LeaderboardsTable({
           ) : null,
       },
     ],
-    [onEdit, onDelete],
+    [onViewRankings, onEdit, onDelete],
   );
 
   return (

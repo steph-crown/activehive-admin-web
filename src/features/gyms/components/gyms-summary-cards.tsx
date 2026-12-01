@@ -12,8 +12,8 @@ type GymsSummaryCardsProps = {
   totalGyms?: number;
   activeGyms?: number;
   pendingApproval?: number;
-  /** Sum of members for the gyms on the current page only. */
-  totalMembers: number;
+  /** Memberships across the whole platform. */
+  totalMembers?: number;
 };
 
 const baseVars = {
@@ -88,8 +88,8 @@ export function GymsSummaryCards({
       } as CSSProperties,
     },
     {
-      title: "Members (this page)",
-      value: totalMembers.toLocaleString(),
+      title: "Total members",
+      value: formatCount(totalMembers),
       icon: <IconUserFilled className="size-6" />,
       iconBgVar: "var(--purple-50)",
       iconColorVar: "var(--purple-500)",

@@ -68,8 +68,18 @@ export type SubscriptionsListParams = {
   limit?: number;
   search?: string;
   status?: string;
+  subscriberType?: "gym_owner" | "trainer";
   dateFrom?: string;
+  dateTo?: string;
 };
+
+export type SubscriptionActionInput =
+  | { action: "cancel"; reason?: string; immediate?: boolean }
+  | { action: "suspend"; reason: string }
+  | { action: "reactivate"; endDate?: string; note?: string }
+  | { action: "activate"; paymentReference: string; note?: string }
+  | { action: "comp"; days: number; reason: string }
+  | { action: "change-plan"; platformPlanId: string; note?: string };
 
 export type SubscriptionStats = {
   total: number;
@@ -171,6 +181,17 @@ export const subscriptionsApi = {
       { additionalDays },
     );
   },
+
+  runAction: async (
+    id: string,
+    { action, ...body }: SubscriptionActionInput,
+  ): Promise<Subscription> =>
+    apiClient.post<Subscription>(`${subscriptionsBasePath}/${id}/${action}`, body),
+
+  setAutoRenew: async (id: string, autoRenew: boolean): Promise<Subscription> =>
+    apiClient.patch<Subscription>(`${subscriptionsBasePath}/${id}/auto-renew`, {
+      autoRenew,
+    }),
 
   getSubscriptionById: async (id: string): Promise<SubscriptionDetail> =>
     apiClient.get<SubscriptionDetail>(`${subscriptionsBasePath}/${id}`),

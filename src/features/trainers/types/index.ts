@@ -1,6 +1,12 @@
 import type { User, UserAddress } from "@/features/users/types";
 
-export type Trainer = User;
+export type Trainer = User & {
+  isFreelanceTrainer?: boolean;
+  /** First assigned gym (the API adds it to each row). */
+  gym: User["gym"];
+  /** Every assigned gym. */
+  gyms?: NonNullable<User["gym"]>[];
+};
 
 export type TrainerGym = {
   id: string;

@@ -31,6 +31,7 @@ import {
   type LeaderboardPayload,
   type PlatformLeaderboard,
 } from "../types";
+import { LeaderboardRankingsDialog } from "./leaderboard-rankings-dialog";
 import { LeaderboardFormDialog } from "./leaderboard-form-dialog";
 import { LeaderboardsTable } from "./leaderboards-table";
 
@@ -58,6 +59,7 @@ export function LeaderboardsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PlatformLeaderboard | null>(null);
   const [deleting, setDeleting] = useState<PlatformLeaderboard | null>(null);
+  const [viewing, setViewing] = useState<PlatformLeaderboard | null>(null);
 
   const params = useMemo<LeaderboardsListParams>(() => {
     const next: LeaderboardsListParams = { page, limit };
@@ -160,6 +162,12 @@ export function LeaderboardsPage() {
                   isSubmitting={createMutation.isPending || updateMutation.isPending}
                   onSubmit={handleSubmit}
                 />
+                <LeaderboardRankingsDialog
+                  leaderboard={viewing}
+                  onOpenChange={(open) => {
+                    if (!open) setViewing(null);
+                  }}
+                />
                 <ConfirmDialog
                   open={deleting != null}
                   onOpenChange={(open) => {
@@ -235,6 +243,7 @@ export function LeaderboardsPage() {
                         setEditing(leaderboard);
                         setFormOpen(true);
                       }}
+                      onViewRankings={setViewing}
                       onDelete={setDeleting}
                       pageIndex={page - 1}
                       pageCount={data?.pagination.totalPages}

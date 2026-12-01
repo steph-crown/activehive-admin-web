@@ -10,7 +10,25 @@ import {
   mergeSectionMetricCssVars,
   SectionMetricCard,
 } from "./section-metric-card";
-import type { DashboardStats } from "../types";
+import type { DashboardStats, MonthlyChange } from "../types";
+
+/** Real month-over-month trend for a KPI, or nothing when the API sent none. */
+function monthlyTrend(change: MonthlyChange | undefined): {
+  percentChange?: number;
+  isPositive?: boolean;
+  comparisonText: string;
+} {
+  if (!change) return { comparisonText: "" };
+  const text = `${change.thisMonth.toLocaleString()} new this month`;
+  if (change.changePercent === null) {
+    return { comparisonText: `${text} (none last month)` };
+  }
+  return {
+    percentChange: Math.round(change.changePercent),
+    isPositive: change.changePercent >= 0,
+    comparisonText: `${text} vs last month`,
+  };
+}
 
 type MetricCardTheme = {
   icon: React.ReactNode;
@@ -39,7 +57,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Total Gyms",
       value: stats ? String(stats.totalGyms) : "0",
-      comparisonText: stats ? `${stats.activeGyms} active` : "vs last month",
+      ...monthlyTrend(stats?.monthlyChange?.totalGyms),
       icon: <IconHomeFilled className="size-6" />,
       iconBgVar: "var(--primary-50)",
       iconColorVar: "var(--primary-500)",
@@ -55,7 +73,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Total Members",
       value: stats ? stats.totalMembers.toLocaleString() : "0",
-      comparisonText: "",
+      ...monthlyTrend(stats?.monthlyChange?.totalMembers),
       icon: <IconUserFilled className="size-6" />,
       iconBgVar: "var(--purple-50)",
       iconColorVar: "var(--purple-500)",
@@ -72,7 +90,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Total Trainers",
       value: stats ? String(stats.totalTrainers) : "0",
-      comparisonText: "",
+      ...monthlyTrend(stats?.monthlyChange?.totalTrainers),
       icon: <IconBarbellFilled className="size-6" />,
       iconBgVar: "var(--blue-50)",
       iconColorVar: "var(--blue-500)",
@@ -88,7 +106,7 @@ export function SectionCards({ stats }: { stats?: DashboardStats }) {
     {
       title: "Active Challenges",
       value: stats ? String(stats.activeChallengesCount) : "0",
-      comparisonText: "",
+      comparisonText: "currently active",
       icon: <IconTrophyFilled className="size-6" />,
       iconBgVar: "var(--error-50)",
       iconColorVar: "var(--error-500)",

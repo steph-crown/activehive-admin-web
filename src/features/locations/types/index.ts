@@ -22,7 +22,14 @@ export type Location = {
   createdAt: string;
   updatedAt: string;
   gym: LocationGym | null;
-  staff?: { id: string }[];
+  staff?: {
+    id: string;
+    userId?: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    email?: string | null;
+    status?: string;
+  }[];
 };
 
 export type LocationDetailGymOwner = {

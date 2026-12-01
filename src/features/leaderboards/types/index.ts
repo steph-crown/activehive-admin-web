@@ -1,4 +1,4 @@
-export const LEADERBOARD_SCOPES = ["global", "gym", "challenge"] as const;
+export const LEADERBOARD_SCOPES = ["global", "gym", "city", "challenge"] as const;
 export const LEADERBOARD_METRICS = [
   "points",
   "attendance",
@@ -12,7 +12,8 @@ export const LEADERBOARD_PERIODS = ["daily", "weekly", "monthly", "all_time"] as
 export type LeaderboardScope = (typeof LEADERBOARD_SCOPES)[number];
 export type LeaderboardMetric = (typeof LEADERBOARD_METRICS)[number];
 export type LeaderboardPeriod = (typeof LEADERBOARD_PERIODS)[number];
-export type LeaderboardStatus = "active" | "inactive" | "archived";
+export const LEADERBOARD_STATUSES = ["active", "inactive", "archived"] as const;
+export type LeaderboardStatus = (typeof LEADERBOARD_STATUSES)[number];
 
 export type PlatformLeaderboard = {
   id: string;
@@ -25,6 +26,7 @@ export type PlatformLeaderboard = {
   status: LeaderboardStatus;
   gymId: string | null;
   challengeId: string | null;
+  city?: string | null;
   participantCount: number;
   createdAt: string;
   updatedAt: string;
@@ -39,6 +41,32 @@ export type LeaderboardPayload = {
   description?: string;
   gymId?: string;
   challengeId?: string;
+  city?: string;
+  status?: LeaderboardStatus;
+};
+
+export type LeaderboardRankingEntry = {
+  rank: number;
+  userId: string | null;
+  userName: string;
+  userPhoto: string | null;
+  score: number;
+  isCurrentUser: boolean;
+};
+
+export type LeaderboardRankings = {
+  leaderboard: {
+    id: string;
+    name: string;
+    scope: LeaderboardScope;
+    metric: LeaderboardMetric;
+    period: LeaderboardPeriod;
+    city: string | null;
+    /** False when the platform does not record this metric, so nothing can be ranked. */
+    supported: boolean;
+  };
+  entries: LeaderboardRankingEntry[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
 };
 
 export const humanize = (value: string): string => {

@@ -7,6 +7,7 @@ export const challengeTypeLabel: Record<ChallengeType, string> = {
   attendance: "Attendance",
   steps: "Steps",
   custom: "Custom",
+  invites: "Invites",
 };
 
 export function challengeDurationLabel(days: number): string {

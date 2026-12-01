@@ -21,9 +21,21 @@ import { SiteHeader } from "@/features/dashboard/components/site-header";
 import { cn, formatDate } from "@/lib/utils";
 import { formatMoneyDisplayAsNgn } from "@/lib/format-ngn";
 import { QueryError } from "@/components/molecules/query-error";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/hooks/use-toast";
+import { getApiErrorMessage } from "@/lib/get-api-error-message";
+import { ChangeSubscriptionPlanDialog } from "./change-subscription-plan-dialog";
 import { ExtendTrialDialog } from "./extend-trial-dialog";
+import {
+  SubscriptionActionDialog,
+  type SubscriptionActionKind,
+} from "./subscription-action-dialog";
 import { hasRealTrial, showsNextPayment } from "../lib/subscription-display";
-import { useSubscriptionDetailQuery, useRenewalHistoryQuery } from "../services";
+import {
+  useRenewalHistoryQuery,
+  useSetAutoRenewMutation,
+  useSubscriptionDetailQuery,
+} from "../services";
 import type { SubscriptionRenewalHistory } from "../types";
 
 type SubscriptionDetailPageProps = {
@@ -78,6 +90,19 @@ function DateVal({ date }: { date: string | null | undefined }) {
 
 export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPageProps) {
   const [extendOpen, setExtendOpen] = useState(false);
+  const [action, setAction] = useState<SubscriptionActionKind | null>(null);
+  const [changePlanOpen, setChangePlanOpen] = useState(false);
+  const { showSuccess, showError } = useToast();
+  const autoRenewMutation = useSetAutoRenewMutation();
+
+  const toggleAutoRenew = async (autoRenew: boolean) => {
+    try {
+      await autoRenewMutation.mutateAsync({ subscriptionId, autoRenew });
+      showSuccess("Auto-renew updated", `Auto-renew is now ${autoRenew ? "on" : "off"}.`);
+    } catch (error) {
+      showError("Could not update auto-renew", getApiErrorMessage(error, "Please try again."));
+    }
+  };
   const {
     data: sub,
     isLoading: subLoading,
@@ -146,6 +171,7 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                         </div>
                         <p className="text-muted-foreground mt-1 text-sm">
                           {sub.owner.name} · {sub.owner.email}
+                          {sub.subscriberType === "trainer" ? " (trainer)" : ""}
                         </p>
                       </div>
                     </div>
@@ -177,10 +203,66 @@ export function SubscriptionDetailPage({ subscriptionId }: SubscriptionDetailPag
                         </div>
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                           <F label="Currency">{sub.pricing.currency}</F>
-                          <F label="Auto renew">{sub.autoRenew ? "Yes" : "No"}</F>
+                          <F label="Auto renew">
+                            <div className="flex items-center gap-2">
+                              <Switch
+                                checked={sub.autoRenew}
+                                disabled={autoRenewMutation.isPending}
+                                onCheckedChange={(v) => void toggleAutoRenew(v)}
+                                aria-label="Toggle auto-renew"
+                              />
+                              <span>{sub.autoRenew ? "On" : "Off"}</span>
+                            </div>
+                          </F>
                         </div>
                       </CardContent>
                     </Card>
+
+                    {/* Lifecycle actions */}
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Manage subscription</CardTitle>
+                        <CardDescription>
+                          Admin actions are recorded against your account. Some are not
+                          allowed in every status; the server explains why if so.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setChangePlanOpen(true)}>
+                          Change plan
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setAction("activate")}>
+                          Activate
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setAction("reactivate")}>
+                          Reactivate
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setAction("comp")}>
+                          Comp days
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => setAction("suspend")}>
+                          Suspend
+                        </Button>
+                        <Button variant="destructive" size="sm" onClick={() => setAction("cancel")}>
+                          Cancel
+                        </Button>
+                      </CardContent>
+                    </Card>
+
+                    <SubscriptionActionDialog
+                      subscriptionId={subscriptionId}
+                      kind={action}
+                      onOpenChange={(open) => {
+                        if (!open) setAction(null);
+                      }}
+                    />
+                    <ChangeSubscriptionPlanDialog
+                      subscriptionId={subscriptionId}
+                      planType={sub.subscriberType}
+                      currentPlanId={sub.plan.id}
+                      open={changePlanOpen}
+                      onOpenChange={setChangePlanOpen}
+                    />
 
                     {/* Dates */}
                     <Card>

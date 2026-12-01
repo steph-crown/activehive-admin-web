@@ -9,7 +9,9 @@ export const BADGE_TYPES = [
 
 export type BadgeType = (typeof BADGE_TYPES)[number];
 
-export type BadgeStatus = "active" | "inactive" | "archived";
+export const BADGE_STATUSES = ["active", "inactive", "archived"] as const;
+
+export type BadgeStatus = (typeof BADGE_STATUSES)[number];
 
 export type BadgeCriteria = {
   type: string;
@@ -39,4 +41,5 @@ export type BadgePayload = {
   iconUrl?: string;
   criteria: { type: string; value: number; description?: string };
   points: number;
+  status?: BadgeStatus;
 };
